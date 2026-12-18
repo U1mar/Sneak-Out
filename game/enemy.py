@@ -10,7 +10,7 @@ from grid import Grid, Position
 from pathing import astar, astar_result, distance_map
 from learning import Tracker, ZoneModel
 from ai.costs import build_cost_map, build_flank_targets, get_step_costs
-from game.constants import DEFAULT_SIGHT_RADIUS, REPLAN_INTERVAL
+from game.constants import DEFAULT_SIGHT_RADIUS, REPLAN_INTERVAL, REACTION_DELAY
 
 
 class EnemyState(Enum):
@@ -38,6 +38,9 @@ class Enemy:
     last_explored: List[Position] = field(default_factory=list, repr=False)
     # Task 2.4: the A* path of the latest patrol/flank step, for drawing only (never used for movement)
     path_preview: List[Position] = field(default_factory=list, repr=False)
+    # Maaz: reaction delay before chasing
+    reaction_delay: int = REACTION_DELAY
+    reaction_counter: int = 0
 
     def _can_see_player(self, grid: Grid, player_pos: Position) -> bool:
         """Check if player is within sight radius and line of sight (Bresenham). Walls block vision."""
@@ -104,45 +107,48 @@ class Enemy:
     def update(self, grid: Grid, player_pos: Position, tracker: Tracker,
                zone_model: ZoneModel, alpha: float = 3.0) -> Position:
         """Update enemy position based on state machine. Returns new position."""
-        # State transitions
+
+        # PATROL: detect the player and switch to chase.
         if self.state == EnemyState.PATROL:
             if self._can_see_player(grid, player_pos):
                 self.state = EnemyState.CHASE
                 self.target = player_pos
-                self.replan_counter = self.replan_interval  # Force replan on state change
+                self.replan_counter = self.replan_interval
+                self.reaction_counter = 0
             else:
-                # Continue patrolling - move along patrol route
+                # Continue patrolling along the patrol route.
                 self.position = self._patrol_step(grid, tracker, alpha)
                 return self.position
 
+        
         elif self.state == EnemyState.CHASE:
             if not self._can_see_player(grid, player_pos):
                 self.state = EnemyState.PATROL
                 self.target = None
                 self.path = []
+                self.reaction_counter = 0
                 self.position = self._patrol_step(grid, tracker, alpha)
                 return self.position
-            else:
-                # Update target to current player position
-                self.target = player_pos
-                self.replan_counter += 1
-                if self.replan_counter >= self.replan_interval or not self.path:
-                    self._replan_chase(grid, tracker, alpha)
-                    self.replan_counter = 0
 
-                if self.path:
-                    next_pos = self.path.pop(0)
-                    self.position = next_pos
-                    return self.position
-                else:
-                    # No path found, stay in place
-                    return self.position
+            # Apply reaction delay before moving toward the player.
+            if self.reaction_counter < self.reaction_delay:
+                self.reaction_counter += 1
+                return self.position
 
-        elif self.state == EnemyState.FLANK:
-            # Flanker-specific logic handled in Flanker subclass
-            pass
+            # Update target to current player position
+            self.target = player_pos
+            self.replan_counter += 1
 
-        return self.position
+            if self.replan_counter >= self.replan_interval or not self.path:
+                self._replan_chase(grid, tracker, alpha)
+                self.replan_counter = 0
+
+            if self.path:
+                self.position = self.path.pop(0)
+                return self.position
+
+            return self.position
+
 
     def _patrol_step(self, grid: Grid, tracker: Tracker, alpha: float) -> Position:
         """Move one step along patrol route. To be overridden by subclasses."""
@@ -265,37 +271,43 @@ class Flanker(Enemy):
 
     def update(self, grid: Grid, player_pos: Position, tracker: Tracker,
                zone_model: ZoneModel, alpha: float = 3.0) -> Position:
-        # Find hottest zone from tracker
+        # Find the hottest zone from the tracker.
         prob_map = tracker.probability_map()
-        # Initialize zone_heat with all actual zone names from the grid
-        zone_heat: Dict[str, float] = {zone: 0.0 for zone in grid.get_zone_names()}
+        zone_heat: Dict[str, float] = {
+            zone: 0.0 for zone in grid.get_zone_names()
+        }
         for pos, prob in prob_map.items():
             zone = grid.zone_of(pos)
             if zone in zone_heat:
                 zone_heat[zone] += prob
 
-        hottest_zone = max(zone_heat, key=zone_heat.get) if prob_map and zone_heat else 'route_0'
+        hottest_zone = (
+            max(zone_heat, key=zone_heat.get)
+            if prob_map and zone_heat else "route_0"
+        )
 
-        # Find flank target: chokepoint in hottest zone on shortest path toward exit
-        # Only recompute when hottest zone changes
+        # Find a flank target in the hottest zone.
         if self.flank_target is None or hottest_zone != self.last_hottest_zone:
-            self.flank_target = self._compute_flank_target(grid, prob_map, hottest_zone)
+            self.flank_target = self._compute_flank_target(
+                grid, prob_map, hottest_zone
+            )
             self.last_hottest_zone = hottest_zone
 
         if self.state == EnemyState.FLANK:
             if self._can_see_player(grid, player_pos):
                 self.state = EnemyState.CHASE
                 self.target = player_pos
-                self.replan_counter = self.replan_interval  # Force replan
-                # Clear flank target when switching to chase
+                self.replan_counter = self.replan_interval
+                self.reaction_counter = 0
+                # Clear flank target when switching to chase.
                 self.flank_target = None
             elif self.flank_target and self.position != self.flank_target:
-                # Move toward flank target
+                # Move toward flank target using cached step costs
                 new_pos = self._move_one_step_toward(grid, self.flank_target, get_step_costs(grid, tracker, alpha))
                 self.position = new_pos
                 return self.position
             else:
-                # At flank target - wait in ambush
+                # At the flank target: wait in ambush.
                 return self.position
 
         elif self.state == EnemyState.CHASE:
@@ -303,20 +315,27 @@ class Flanker(Enemy):
                 self.state = EnemyState.FLANK
                 self.target = None
                 self.path = []
-                # Will handle flank logic on next update
+                self.reaction_counter = 0
+                # Handle flank behavior on the next update.
                 return self.position
-            else:
-                self.target = player_pos
-                self.replan_counter += 1
-                if self.replan_counter >= self.replan_interval or not self.path:
-                    self._replan_chase(grid, tracker, alpha)
-                    self.replan_counter = 0
 
-                if self.path:
-                    self.position = self.path.pop(0)
-                    return self.position
-                else:
-                    return self.position
+            # Wait for the configured reaction delay before chasing.
+            if self.reaction_counter < self.reaction_delay:
+                self.reaction_counter += 1
+                return self.position
+
+            self.target = player_pos
+            self.replan_counter += 1
+
+            if self.replan_counter >= self.replan_interval or not self.path:
+                self._replan_chase(grid, tracker, alpha)
+                self.replan_counter = 0
+
+            if self.path:
+                self.position = self.path.pop(0)
+                return self.position
+
+            return self.position
 
         return self.position
 

@@ -23,6 +23,7 @@ class Grid:
     routes: List[List[Position]] = field(default_factory=list)
     # Cache for route-based zone mapping
     _route_zone_cache: Dict[Position, int] = field(default_factory=dict, init=False)
+    _route_distance_maps: List[Dict[Position, int]] = field(default_factory=list, init=False)
 
     def in_bounds(self, p: Position) -> bool:
         x, y = p
@@ -104,13 +105,45 @@ class Grid:
         """Return zone name based on nearest route (route_0, route_1, route_2).
         Falls back to corridor-based detection if no routes are defined.
         """
-        # Use route-based zones if routes are available.
-        # Computed with ONE multi-source BFS per route (instead of a BFS for every tile/route-tile
-        # pair), then cached. Same result as before: nearest route by path distance, ties -> lowest index.
+        # Use cached multi-source BFS maps for route-based zones.
         if self.routes:
-            zmap = self._route_zone_map()
-            if p in zmap:
-                return f'route_{zmap[p]}'
+            if p in self._route_zone_cache:
+                return f'route_{self._route_zone_cache[p]}'
+
+            # Build one distance map per route, only once.
+            if len(self._route_distance_maps) != len(self.routes):
+                self._route_distance_maps = []
+
+                for route in self.routes:
+                    distances: Dict[Position, int] = {}
+                    queue = deque()
+
+                    for tile in route:
+                        if self.is_walkable(tile) and tile not in distances:
+                            distances[tile] = 0
+                            queue.append(tile)
+
+                    while queue:
+                        current = queue.popleft()
+
+                        for neighbor in self.neighbors(current):
+                            if neighbor not in distances:
+                                distances[neighbor] = distances[current] + 1
+                                queue.append(neighbor)
+
+                    self._route_distance_maps.append(distances)
+
+            # Select the nearest reachable route.
+            route_distances = [
+                (distances[p], i)
+                for i, distances in enumerate(self._route_distance_maps)
+                if p in distances
+            ]
+
+            if route_distances:
+                _, nearest_route = min(route_distances)
+                self._route_zone_cache[p] = nearest_route
+                return f'route_{nearest_route}'
 
         # Fallback to corridor-based detection for legacy maps
         x, _ = p
@@ -130,33 +163,6 @@ class Grid:
         elif x < 2 * third:
             return 'middle'
         return 'east'
-
-    def _route_zone_map(self) -> Dict[Position, int]:
-        """Map walkable tile -> index of the nearest route (by path distance). Built lazily."""
-        sig = tuple(len(r) for r in self.routes)
-        cached = getattr(self, '_zone_map_cache', None)
-        if cached is not None and cached[0] == sig:
-            return cached[1]
-        best: Dict[Position, Tuple[int, int]] = {}
-        for i, route in enumerate(self.routes):
-            sources = [t for t in route if self.is_walkable(t)]
-            if not sources:
-                continue
-            dist = {t: 0 for t in sources}
-            queue = deque(sources)
-            while queue:
-                cur = queue.popleft()
-                d = dist[cur] + 1
-                for nb in self.neighbors(cur):
-                    if nb not in dist:
-                        dist[nb] = d
-                        queue.append(nb)
-            for pos, d in dist.items():
-                if pos not in best or d < best[pos][0]:   # strict < : earliest route wins ties
-                    best[pos] = (d, i)
-        zmap = {pos: v[1] for pos, v in best.items()}
-        self._zone_map_cache = (sig, zmap)
-        return zmap
 
     def distance_map(self, source: Position) -> Dict[Position, int]:
         """Path length from `source` to every reachable tile (one BFS). Use instead of calling
