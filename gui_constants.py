@@ -5,39 +5,44 @@
 # ============================================================
 
 TILE = 24
-PANEL_W = 260
+PANEL_W = 280  # Slightly wider panel for better readability
 
 # ============================================================
-# COLOURS (R, G, B)
+# COLOURS (R, G, B) - Muted charcoal/slate palette
 # ============================================================
 
-# Map tile colours
-COL_WALL = (40, 40, 50)       # dark grey
-COL_FLOOR = (30, 35, 50)      # dark blue-grey
-COL_START = (100, 150, 255)   # blue (distinct from exit/vault)
-COL_VAULT = (180, 100, 220)   # purple
-COL_EXIT = (80, 220, 80)      # green (bright)
+# Map tile colours - muted charcoal/slate
+COL_WALL = (35, 38, 45)        # dark charcoal
+COL_FLOOR = (28, 32, 40)       # dark slate
+COL_START = (90, 140, 240)     # muted blue for start
+COL_VAULT = (160, 100, 200)    # muted purple for vault
+COL_EXIT = (70, 200, 90)       # muted green for exit
 
 # Entity colours
-COL_PLAYER = (50, 200, 220)   # cyan
-COL_ENEMY_1 = (220, 60, 60)   # red
-COL_ENEMY_2 = (230, 140, 40)  # orange
-COL_ENEMY_3 = (220, 200, 50)  # yellow
+COL_PLAYER = (50, 220, 230)    # bright cyan for player/action
+COL_ENEMY_1 = (200, 50, 50)    # restrained red for threats
+COL_ENEMY_2 = (200, 90, 50)    # red-orange variant
+COL_ENEMY_3 = (200, 120, 50)   # red-amber variant
 COL_ENEMIES = [COL_ENEMY_1, COL_ENEMY_2, COL_ENEMY_3]
 
-# UI colours
-COL_PANEL_BG = (20, 22, 30)
-COL_PANEL_TEXT = (200, 200, 210)
-COL_PANEL_ACCENT = (120, 180, 255)
-COL_CAUGHT = (220, 60, 60)     # red
-COL_ESCAPED = (80, 220, 80)    # green
-COL_STATUS_BG = (15, 15, 20)
-COL_STATUS_TEXT = (200, 200, 210)
+# UI colours - dark sidebar
+COL_PANEL_BG = (18, 20, 26)       # near-black slate
+COL_PANEL_TEXT = (210, 215, 225)  # off-white text
+COL_PANEL_ACCENT = (80, 180, 255) # cyan accent for headers
+COL_CAUGHT = (200, 50, 50)        # restrained red
+COL_ESCAPED = (70, 200, 90)       # muted green
+COL_STATUS_BG = (15, 17, 22)      # darker than panel
+COL_STATUS_TEXT = (200, 205, 215) # off-white
 
-# Grid line colour
-COL_GRID_LINE = (25, 28, 38)
-COL_PANEL_BORDER = (50, 55, 70)
-COL_STATUS_BORDER = (50, 55, 70)
+# Grid line colour - very subtle
+COL_GRID_LINE = (45, 48, 58)
+COL_PANEL_BORDER = (60, 65, 80)
+COL_STATUS_BORDER = (60, 65, 80)
+
+# Heatmap gradient - amber/gold for predictions (not blue->red)
+# Goes from transparent -> amber -> gold -> orange -> red
+HEATMAP_MIN_ALPHA = 60
+HEATMAP_MAX_ALPHA = 200
 
 # ============================================================
 # KEY MAPPINGS
@@ -70,3 +75,11 @@ MENU_TITLE = "Adaptive Enemies"
 MENU_FONT_SIZE = 48
 MENU_ITEM_FONT_SIZE = 28
 MENU_SMALL_FONT_SIZE = 20
+
+# ============================================================
+# HEATMAP LEGEND CONSTANTS
+# ============================================================
+
+HEATMAP_LEGEND_WIDTH = 160
+HEATMAP_LEGEND_HEIGHT = 100
+HEATMAP_LEGEND_PADDING = 10

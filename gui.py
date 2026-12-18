@@ -23,6 +23,8 @@ from gui_constants import (
     COL_PANEL_BG, COL_PANEL_TEXT, COL_PANEL_ACCENT, COL_CAUGHT, COL_ESCAPED,
     COL_STATUS_BG, COL_STATUS_TEXT, COL_GRID_LINE, COL_PANEL_BORDER, COL_STATUS_BORDER,
     _SPRITE_NAMES, MENU_TITLE, MENU_FONT_SIZE, MENU_ITEM_FONT_SIZE, MENU_SMALL_FONT_SIZE,
+    HEATMAP_MIN_ALPHA, HEATMAP_MAX_ALPHA,
+    HEATMAP_LEGEND_WIDTH, HEATMAP_LEGEND_HEIGHT, HEATMAP_LEGEND_PADDING,
 )
 
 # ============================================================
@@ -109,8 +111,10 @@ except ImportError:
 # LEGACY OVERLAY FUNCTIONS (built-in, not plug-ins)
 # ============================================================
 
-def draw_heatmap_overlay(screen: "pygame.Surface", game: Game, player_pos: Position) -> None:
-    """Draw the tracker probability heatmap overlay on the map (legacy built-in)."""
+def draw_heatmap_overlay(screen: "pygame.Surface", game: Game, player_pos: Position,
+                          tile: int = 24, origin: Tuple[int, int] = (0, 0),
+                          font: Optional["pygame.font.Font"] = None) -> None:
+    """Draw the tracker probability heatmap overlay on the map with amber gradient."""
     grid = game.grid
     tracker = game.tracker
 
@@ -118,56 +122,128 @@ def draw_heatmap_overlay(screen: "pygame.Surface", game: Game, player_pos: Posit
     if not prob_map:
         return
 
-    # Heatmap gradient colors (blue -> cyan -> yellow -> red)
-    MIN_ALPHA = 100   # Minimum alpha even for low probabilities
-    MAX_ALPHA = 220   # Maximum alpha for high probabilities
+    ox, oy = origin
 
     def get_heat_color(prob: float) -> Tuple[int, int, int, int]:
         if prob <= 0.0:
             return (0, 0, 0, 0)
-        alpha = int(MIN_ALPHA + (MAX_ALPHA - MIN_ALPHA) * prob)
+        alpha = int(HEATMAP_MIN_ALPHA + (HEATMAP_MAX_ALPHA - HEATMAP_MIN_ALPHA) * prob)
 
-        if prob < 0.25:
-            t = prob / 0.25
-            return (0, int(255 * t), 255, alpha)
-        elif prob < 0.5:
-            t = (prob - 0.25) / 0.25
-            return (int(255 * t), 255, int(255 * (1 - t)), alpha)
-        elif prob < 0.75:
-            t = (prob - 0.5) / 0.25
-            return (255, int(255 * (1 - t)), 0, alpha)
+        # Amber/gold gradient: dark amber -> amber -> gold -> orange -> red
+        if prob < 0.2:
+            # Very dark amber
+            t = prob / 0.2
+            return (int(180 * t), int(120 * t), int(30 * t), alpha)
+        elif prob < 0.4:
+            # Amber
+            t = (prob - 0.2) / 0.2
+            return (180, int(120 + 60 * t), int(30 + 40 * t), alpha)
+        elif prob < 0.6:
+            # Gold
+            t = (prob - 0.4) / 0.2
+            return (int(180 + 40 * t), int(180 + 30 * t), int(70 - 20 * t), alpha)
+        elif prob < 0.8:
+            # Orange
+            t = (prob - 0.6) / 0.2
+            return (255, int(210 - 60 * t), int(50 - 30 * t), alpha)
         else:
-            t = (prob - 0.75) / 0.25
-            return (255, int(100 * (1 - t)), 0, alpha)
+            # Red (highest probability)
+            t = (prob - 0.8) / 0.2
+            return (255, int(150 - 80 * t), int(20 - 10 * t), alpha)
 
     for pos, prob in prob_map.items():
         if prob <= 0.0:
             continue
         x, y = pos
-        rect = pygame.Rect(x * TILE, y * TILE, TILE, TILE)
+        rect = pygame.Rect(ox + x * tile, oy + y * tile, tile, tile)
         color = get_heat_color(prob)
-        heat_surf = pygame.Surface((TILE, TILE), pygame.SRCALPHA)
+        heat_surf = pygame.Surface((tile, tile), pygame.SRCALPHA)
         heat_surf.fill(color)
         screen.blit(heat_surf, rect)
 
 
+def draw_heatmap_legend(screen: "pygame.Surface", x: int, y: int,
+                         font: "pygame.font.Font", small_font: "pygame.font.Font") -> None:
+    """Draw a small heatmap legend in the sidebar."""
+    # Legend background
+    legend_rect = pygame.Rect(x, y, HEATMAP_LEGEND_WIDTH, HEATMAP_LEGEND_HEIGHT)
+    pygame.draw.rect(screen, COL_PANEL_BG, legend_rect)
+    pygame.draw.rect(screen, COL_PANEL_BORDER, legend_rect, 1)
+
+    # Title
+    title = font.render("Heatmap (H)", True, COL_PANEL_ACCENT)
+    screen.blit(title, (x + HEATMAP_LEGEND_PADDING, y + HEATMAP_LEGEND_PADDING))
+
+    # Gradient bar
+    bar_x = x + HEATMAP_LEGEND_PADDING
+    bar_y = y + 35
+    bar_w = HEATMAP_LEGEND_WIDTH - 2 * HEATMAP_LEGEND_PADDING
+    bar_h = 20
+
+    # Draw gradient segments
+    segments = 20
+    seg_w = bar_w // segments
+    for i in range(segments):
+        t = i / (segments - 1)
+        prob = t
+        if prob < 0.2:
+            t2 = prob / 0.2
+            color = (int(180 * t2), int(120 * t2), int(30 * t2))
+        elif prob < 0.4:
+            t2 = (prob - 0.2) / 0.2
+            color = (180, int(120 + 60 * t2), int(30 + 40 * t2))
+        elif prob < 0.6:
+            t2 = (prob - 0.4) / 0.2
+            color = (int(180 + 40 * t2), int(180 + 30 * t2), int(70 - 20 * t2))
+        elif prob < 0.8:
+            t2 = (prob - 0.6) / 0.2
+            color = (255, int(210 - 60 * t2), int(50 - 30 * t2))
+        else:
+            t2 = (prob - 0.8) / 0.2
+            color = (255, int(150 - 80 * t2), int(20 - 10 * t2))
+        seg_rect = pygame.Rect(bar_x + i * seg_w, bar_y, seg_w + 1, bar_h)
+        pygame.draw.rect(screen, color, seg_rect)
+
+    pygame.draw.rect(screen, COL_PANEL_BORDER, (bar_x, bar_y, bar_w, bar_h), 1)
+
+    # Labels
+    low_label = small_font.render("Low", True, COL_PANEL_TEXT)
+    high_label = small_font.render("High", True, COL_PANEL_TEXT)
+    screen.blit(low_label, (bar_x, bar_y + bar_h + 4))
+    screen.blit(high_label, (bar_x + bar_w - high_label.get_width(), bar_y + bar_h + 4))
+
+    # Description
+    desc_y = bar_y + bar_h + 22
+    desc_lines = [
+        "Shows predicted player",
+        "position based on history.",
+        "Amber = likely paths."
+    ]
+    for line in desc_lines:
+        text = small_font.render(line, True, (160, 165, 175))
+        screen.blit(text, (x + HEATMAP_LEGEND_PADDING, desc_y))
+        desc_y += 18
+
+
 def draw_path_comparison(screen: "pygame.Surface", game: Game, player_path: List[Position],
-                          optimal_path: List[Position]) -> None:
+                          optimal_path: List[Position], tile: int = 24, origin: Tuple[int, int] = (0, 0)) -> None:
     """Draw both player path and optimal path for comparison (legacy built-in)."""
+    ox, oy = origin
+
     # Draw optimal path in green (dashed/semi-transparent)
     if optimal_path:
         opt_color = (0, 255, 0, 180)  # Green with alpha
         for i, pos in enumerate(optimal_path):
             x, y = pos
-            rect = pygame.Rect(x * TILE + 4, y * TILE + 4, TILE - 8, TILE - 8)
-            path_surf = pygame.Surface((TILE - 8, TILE - 8), pygame.SRCALPHA)
+            rect = pygame.Rect(ox + x * tile + 4, oy + y * tile + 4, tile - 8, tile - 8)
+            path_surf = pygame.Surface((tile - 8, tile - 8), pygame.SRCALPHA)
             path_surf.fill(opt_color)
             screen.blit(path_surf, rect)
 
             if i % 3 == 0:
                 font = pygame.font.Font(None, 14)
                 step_text = font.render(str(i), True, (0, 200, 0))
-                text_rect = step_text.get_rect(center=(x * TILE + TILE // 2, y * TILE + TILE // 2))
+                text_rect = step_text.get_rect(center=(ox + x * tile + tile // 2, oy + y * tile + tile // 2))
                 screen.blit(step_text, text_rect)
 
     # Draw player's actual path in cyan
@@ -175,15 +251,15 @@ def draw_path_comparison(screen: "pygame.Surface", game: Game, player_path: List
         player_color = (0, 200, 255, 200)  # Cyan with alpha
         for i, pos in enumerate(player_path):
             x, y = pos
-            rect = pygame.Rect(x * TILE + 2, y * TILE + 2, TILE - 4, TILE - 4)
-            path_surf = pygame.Surface((TILE - 4, TILE - 4), pygame.SRCALPHA)
+            rect = pygame.Rect(ox + x * tile + 2, oy + y * tile + 2, tile - 4, tile - 4)
+            path_surf = pygame.Surface((tile - 4, tile - 4), pygame.SRCALPHA)
             path_surf.fill(player_color)
             screen.blit(path_surf, rect)
 
             if i % 3 == 0:
                 font = pygame.font.Font(None, 12)
                 step_text = font.render(str(i), True, (0, 150, 255))
-                text_rect = step_text.get_rect(center=(x * TILE + TILE // 2, y * TILE + TILE // 2))
+                text_rect = step_text.get_rect(center=(ox + x * tile + tile // 2, oy + y * tile + tile // 2))
                 screen.blit(step_text, text_rect)
 
     # Draw legend for path comparison
@@ -437,28 +513,35 @@ def draw_entities(screen: "pygame.Surface", game: Game, player_pos: Position, sp
     """
     font = pygame.font.Font(None, 18)
 
-    # Player
+    # Player - cyan circle with subtle glow
     player_rect = pygame.Rect(
-        player_pos[0] * TILE + 4,
-        player_pos[1] * TILE + 4,
-        TILE - 8,
-        TILE - 8
+        player_pos[0] * TILE + 3,
+        player_pos[1] * TILE + 3,
+        TILE - 6,
+        TILE - 6
     )
     player_sprite = sprites.get("player") if sprites else None
     if player_sprite:
-        # Center the sprite in the tile
         sprite_rect = player_sprite.get_rect(center=player_rect.center)
         screen.blit(player_sprite, sprite_rect)
     else:
+        # Draw subtle glow behind player
+        glow_rect = player_rect.inflate(4, 4)
+        glow_surf = pygame.Surface((glow_rect.w, glow_rect.h), pygame.SRCALPHA)
+        pygame.draw.ellipse(glow_surf, (50, 220, 230, 60), glow_surf.get_rect())
+        screen.blit(glow_surf, glow_rect)
         pygame.draw.ellipse(screen, COL_PLAYER, player_rect)
+        # Inner highlight
+        inner_rect = player_rect.inflate(-4, -4)
+        pygame.draw.ellipse(screen, (100, 240, 250), inner_rect)
 
     # Enemies with state letters / sprites
     for i, enemy in enumerate(game.enemies):
         enemy_rect = pygame.Rect(
-            enemy.position[0] * TILE + 4,
-            enemy.position[1] * TILE + 4,
-            TILE - 8,
-            TILE - 8
+            enemy.position[0] * TILE + 3,
+            enemy.position[1] * TILE + 3,
+            TILE - 6,
+            TILE - 6
         )
 
         # Choose sprite based on enemy state
@@ -476,6 +559,12 @@ def draw_entities(screen: "pygame.Surface", game: Game, player_pos: Position, sp
             screen.blit(enemy_sprite, sprite_rect)
         else:
             color = COL_ENEMIES[i % len(COL_ENEMIES)]
+            # Draw subtle glow for chase state
+            if enemy.state.value == "chase":
+                glow_rect = enemy_rect.inflate(4, 4)
+                glow_surf = pygame.Surface((glow_rect.w, glow_rect.h), pygame.SRCALPHA)
+                pygame.draw.ellipse(glow_surf, (*color, 80), glow_surf.get_rect())
+                screen.blit(glow_surf, glow_rect)
             pygame.draw.ellipse(screen, color, enemy_rect)
             # Draw state letter in center: P=Patrol, C=Chase, F=Flank
             state_char = enemy.state.value[0].upper()  # 'P', 'C', or 'F'
@@ -484,22 +573,24 @@ def draw_entities(screen: "pygame.Surface", game: Game, player_pos: Position, sp
             screen.blit(text, text_rect)
 
 
-def draw_panel(screen: "pygame.Surface", game: Game) -> None:
-    """Draw the side panel with game info."""
+def draw_panel(screen: "pygame.Surface", game: Game, player_pos: Optional[Position] = None,
+                show_heatmap: bool = False) -> None:
+    """Draw the side panel with game info - improved layout with integrated status."""
     grid = game.grid
     panel_x = grid.width * TILE
     panel_rect = pygame.Rect(panel_x, 0, PANEL_W, grid.height * TILE)
     pygame.draw.rect(screen, COL_PANEL_BG, panel_rect)
     pygame.draw.line(screen, COL_PANEL_BORDER, (panel_x, 0), (panel_x, grid.height * TILE), 2)
 
-    font = pygame.font.Font(None, 20)
-    small_font = pygame.font.Font(None, 18)
+    font = pygame.font.Font(None, 22)
+    small_font = pygame.font.Font(None, 16)
+    tiny_font = pygame.font.Font(None, 14)
     y = 20
 
     # Title
     title = font.render(f"Level {game.level}", True, COL_PANEL_ACCENT)
     screen.blit(title, (panel_x + 15, y))
-    y += 30
+    y += 32
 
     # Archetype
     if hasattr(game, 'level_obj') and game.level_obj:
@@ -509,11 +600,99 @@ def draw_panel(screen: "pygame.Surface", game: Game) -> None:
 
     # Seed
     if hasattr(game, 'level_obj') and game.level_obj:
-        seed_text = small_font.render(f"Seed: {game.level_obj.seed}", True, COL_PANEL_TEXT)
+        seed_text = small_font.render(f"Seed: {game.level_obj.seed}", True, (150, 155, 165))
         screen.blit(seed_text, (panel_x + 15, y))
         y += 22
 
-    y += 10
+    y += 8
+
+    # Status section (integrated from status bar)
+    status_title = font.render("Status", True, COL_PANEL_ACCENT)
+    screen.blit(status_title, (panel_x + 15, y))
+    y += 28
+
+    # Round & Turn
+    round_text = small_font.render(f"Round:  {game.round_number + 1}", True, COL_PANEL_TEXT)
+    screen.blit(round_text, (panel_x + 15, y))
+    y += 20
+
+    turn_text = small_font.render(f"Turn:   {game.turn_count}", True, COL_PANEL_TEXT)
+    screen.blit(turn_text, (panel_x + 15, y))
+    y += 20
+
+    # Key status with colored indicator
+    key_status = "Yes" if game.got_key else "No"
+    key_color = COL_ESCAPED if game.got_key else COL_CAUGHT
+    key_label = small_font.render("Key:    ", True, COL_PANEL_TEXT)
+    screen.blit(key_label, (panel_x + 15, y))
+    key_value = small_font.render(key_status, True, key_color)
+    screen.blit(key_value, (panel_x + 15 + key_label.get_width(), y))
+    # Small colored box
+    key_box = pygame.Rect(panel_x + PANEL_W - 35, y + 2, 20, 16)
+    pygame.draw.rect(screen, key_color, key_box, border_radius=3)
+    y += 24
+
+    # Player zone
+    if player_pos:
+        zone = grid.zone_of(player_pos).replace("route_", "Route ").replace("_", " ").title()
+        zone_text = small_font.render(f"Zone:   {zone}", True, COL_PANEL_TEXT)
+        screen.blit(zone_text, (panel_x + 15, y))
+        y += 24
+
+    y += 8
+
+    # Markov Prediction
+    if game.zone_model.last_zone is not None and player_pos:
+        current_zone = grid.zone_of(player_pos)
+        predicted = game.zone_model.predict_next(current_zone)
+        pred_text = small_font.render("Markov Prediction:", True, COL_PANEL_ACCENT)
+        screen.blit(pred_text, (panel_x + 15, y))
+        y += 20
+
+        # Handle both dict and string return types
+        if isinstance(predicted, dict) and predicted:
+            # Show top prediction
+            sorted_preds = sorted(predicted.items(), key=lambda x: -x[1])
+            top_zone, top_prob = sorted_preds[0]
+            top_zone_display = top_zone.replace("route_", "Route ").replace("_", " ").title()
+            pred_display = small_font.render(f"  -> {top_zone_display} ({top_prob:.0%})", True, (180, 220, 255))
+            screen.blit(pred_display, (panel_x + 15, y))
+            y += 20
+            # Show second prediction if significant
+            if len(sorted_preds) > 1 and sorted_preds[1][1] > 0.1:
+                sec_zone, sec_prob = sorted_preds[1]
+                sec_zone_display = sec_zone.replace("route_", "Route ").replace("_", " ").title()
+                sec_display = tiny_font.render(f"  -> {sec_zone_display} ({sec_prob:.0%})", True, (140, 160, 180))
+                screen.blit(sec_display, (panel_x + 15, y))
+                y += 18
+        elif isinstance(predicted, str) and predicted:
+            # String prediction (e.g., "route_0 -> route_1")
+            pred_display = small_font.render(f"  -> {predicted}", True, (180, 220, 255))
+            screen.blit(pred_display, (panel_x + 15, y))
+            y += 20
+        else:
+            no_data = tiny_font.render("  Insufficient data", True, (120, 125, 135))
+            screen.blit(no_data, (panel_x + 15, y))
+            y += 18
+
+    y += 8
+
+    # Heatmap toggle indicator
+    heatmap_status = "ON" if show_heatmap else "OFF"
+    heatmap_color = COL_PANEL_ACCENT if show_heatmap else (100, 105, 115)
+    heatmap_label = small_font.render("Heatmap: ", True, COL_PANEL_TEXT)
+    screen.blit(heatmap_label, (panel_x + 15, y))
+    heatmap_value = small_font.render(heatmap_status, True, heatmap_color)
+    screen.blit(heatmap_value, (panel_x + 15 + heatmap_label.get_width(), y))
+    y += 24
+
+    # Heatmap legend (only show if heatmap is on)
+    if show_heatmap:
+        y += 4
+        draw_heatmap_legend(screen, panel_x + 15, y, font, small_font)
+        y += HEATMAP_LEGEND_HEIGHT + 10
+
+    y += 8
 
     # Legend
     legend_title = font.render("Legend", True, COL_PANEL_ACCENT)
@@ -523,19 +702,19 @@ def draw_panel(screen: "pygame.Surface", game: Game) -> None:
     legend_items = [
         (COL_WALL, "Wall"),
         (COL_FLOOR, "Floor"),
-        (COL_START, "Start (S)"),
-        (COL_VAULT, "Vault (V)"),
-        (COL_EXIT, "Exit (E)"),
+        (COL_START, "Start"),
+        (COL_VAULT, "Vault"),
+        (COL_EXIT, "Exit"),
         (COL_PLAYER, "Player"),
     ]
 
     for color, label in legend_items:
-        pygame.draw.rect(screen, color, (panel_x + 15, y + 2, 16, 16))
+        pygame.draw.rect(screen, color, (panel_x + 15, y + 2, 16, 16), border_radius=2)
         text = small_font.render(label, True, COL_PANEL_TEXT)
         screen.blit(text, (panel_x + 38, y))
         y += 22
 
-    y += 10
+    y += 8
 
     # Enemy legend
     enemy_title = font.render("Enemies", True, COL_PANEL_ACCENT)
@@ -545,9 +724,18 @@ def draw_panel(screen: "pygame.Surface", game: Game) -> None:
     for i, enemy in enumerate(game.enemies):
         color = COL_ENEMIES[i % len(COL_ENEMIES)]
         state = enemy.state.value.capitalize() if hasattr(enemy.state, 'value') else str(enemy.state)
-        pygame.draw.rect(screen, color, (panel_x + 15, y + 2, 16, 16))
-        label = small_font.render(f"{type(enemy).__name__} ({state})", True, COL_PANEL_TEXT)
+        # State color coding
+        if enemy.state.value == "chase":
+            state_color = COL_CAUGHT
+        elif enemy.state.value == "flank":
+            state_color = (255, 180, 60)
+        else:
+            state_color = (100, 200, 100)
+        pygame.draw.rect(screen, color, (panel_x + 15, y + 2, 16, 16), border_radius=2)
+        label = small_font.render(f"{type(enemy).__name__}", True, COL_PANEL_TEXT)
         screen.blit(label, (panel_x + 38, y))
+        state_text = tiny_font.render(f"({state})", True, state_color)
+        screen.blit(state_text, (panel_x + 38 + label.get_width() + 4, y + 2))
         y += 22
 
     y += 10
@@ -558,40 +746,42 @@ def draw_panel(screen: "pygame.Surface", game: Game) -> None:
     y += 28
 
     controls = [
-        "WASD / Arrows - Move",
-        "SPACE - Wait",
-        "R - Restart round",
-        "H - Toggle Heatmap",
-        "E - Toggle Enemy Paths",
-        "P - Toggle Replay",
-        "G - Toggle Results",
-        "ESC / Q - Quit",
+        ("WASD / Arrows", "Move"),
+        ("SPACE", "Wait"),
+        ("R", "Restart round"),
+        ("H", "Toggle heatmap"),
+        ("E", "Enemy paths"),
+        ("P", "Replay"),
+        ("G", "Results"),
+        ("ESC / Q", "Quit"),
     ]
-    for ctrl in controls:
-        text = small_font.render(ctrl, True, (150, 150, 160))
-        screen.blit(text, (panel_x + 15, y))
+    for key, desc in controls:
+        key_surf = tiny_font.render(key, True, COL_PANEL_ACCENT)
+        desc_surf = tiny_font.render(desc, True, (150, 155, 165))
+        screen.blit(key_surf, (panel_x + 15, y))
+        screen.blit(desc_surf, (panel_x + 15 + key_surf.get_width() + 8, y))
         y += 20
 
 
 def draw_status_bar(screen: "pygame.Surface", game: Game, player_pos: Position) -> None:
-    """Draw status bar under the map with round, turn, key status."""
+    """Draw minimal status bar under the map - kept for backward compatibility but minimal."""
     grid = game.grid
     map_h = grid.height * TILE
-    bar_rect = pygame.Rect(0, map_h, grid.width * TILE, 30)
+    bar_rect = pygame.Rect(0, map_h, grid.width * TILE, 28)
     pygame.draw.rect(screen, COL_STATUS_BG, bar_rect)
-    pygame.draw.line(screen, COL_STATUS_BORDER, (0, map_h), (grid.width * TILE, map_h), 2)
+    pygame.draw.line(screen, COL_STATUS_BORDER, (0, map_h), (grid.width * TILE, map_h), 1)
 
-    font = pygame.font.Font(None, 20)
-    key_status = "YES" if game.got_key else "NO"
+    font = pygame.font.Font(None, 18)
+    key_status = "KEY" if game.got_key else "NO KEY"
     key_color = COL_ESCAPED if game.got_key else COL_CAUGHT
-    status_text = f"Round: {game.round_number + 1}   Turn: {game.turn_count}   Key: {key_status}"
+    status_text = f"Round {game.round_number + 1}   Turn {game.turn_count}   {key_status}"
     text = font.render(status_text, True, COL_STATUS_TEXT)
     screen.blit(text, (10, map_h + 5))
 
-    # Draw key indicator as colored box
-    key_rect = pygame.Rect(grid.width * TILE - 80, map_h + 5, 70, 20)
-    pygame.draw.rect(screen, key_color, key_rect)
-    key_label = font.render("VAULT KEY", True, (255, 255, 255))
+    # Small key indicator
+    key_rect = pygame.Rect(grid.width * TILE - 70, map_h + 4, 60, 20)
+    pygame.draw.rect(screen, key_color, key_rect, border_radius=3)
+    key_label = font.render("VAULT", True, (255, 255, 255))
     key_label_rect = key_label.get_rect(center=key_rect.center)
     screen.blit(key_label, key_label_rect)
 
@@ -860,12 +1050,12 @@ def run(level: int = 1, seed: Optional[int] = None) -> None:
             if show_results:
                 draw_results(screen, game, tile=TILE, origin=(0, 0))
             else:
-                # Standard draw order: map -> heatmap -> enemy paths -> entities -> side panel -> banner
+                # Standard draw order: map -> heatmap -> enemy paths -> entities -> side panel
                 draw_map(screen, game, sprites)
 
                 # Heatmap overlay
                 if show_heatmap:
-                    draw_heatmap(screen, game, tile=TILE, origin=(0, 0))
+                    draw_heatmap_overlay(screen, game, player_pos, tile=TILE, origin=(0, 0))
 
                 # Enemy paths overlay
                 if show_enemy_paths:
@@ -879,15 +1069,15 @@ def run(level: int = 1, seed: Optional[int] = None) -> None:
                     # Replay module would draw here - currently just uses recorder
                     pass
 
-                # Side panel
-                draw_panel(screen, game)
+                # Side panel (now includes status info)
+                draw_panel(screen, game, player_pos=player_pos, show_heatmap=show_heatmap)
 
-                # Status bar
+                # Minimal status bar at bottom of map
                 draw_status_bar(screen, game, player_pos)
 
                 # Path comparison overlay (legacy, draws on top)
                 if show_path_comparison:
-                    draw_path_comparison(screen, game, player_path, optimal_path)
+                    draw_path_comparison(screen, game, player_path, optimal_path, tile=TILE, origin=(0, 0))
 
                 if round_ended:
                     draw_banner(screen, game, caught, escaped)

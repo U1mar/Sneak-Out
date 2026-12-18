@@ -19,6 +19,7 @@ from gui import (
     OVERLAYS, draw_heatmap_overlay, draw_path_comparison,
     compute_optimal_path, draw_heatmap, draw_enemy_overlay,
     draw_results, recorder,
+    draw_heatmap_legend,
 )
 
 
@@ -40,7 +41,7 @@ def test_gui_headless_levels():
             for _ in range(5):
                 draw_map(screen, game)
                 draw_entities(screen, game, game.grid.start)
-                draw_panel(screen, game)
+                draw_panel(screen, game, player_pos=game.grid.start, show_heatmap=False)
 
             # Verify surface was drawn to (not blank)
             assert screen is not None
@@ -65,7 +66,7 @@ def test_window_size():
     game = make_game(level=1, seed=0)
     w, h = window_size(game.grid)
 
-    expected_w = game.grid.width * 24 + 260  # TILE=24, PANEL_W=260
+    expected_w = game.grid.width * 24 + 280  # TILE=24, PANEL_W=280
     expected_h = game.grid.height * 24
 
     assert w == expected_w
@@ -175,7 +176,7 @@ def test_sprite_cache_with_dummy_pngs():
 
             draw_map(screen, game, cache)
             draw_entities(screen, game, game.grid.start, cache)
-            draw_panel(screen, game)
+            draw_panel(screen, game, player_pos=game.grid.start, show_heatmap=False)
 
             # Verify cache was populated
             for name in expected_names:
@@ -294,7 +295,7 @@ def test_headless_50_frames_with_overlays():
                 pass
 
             if not show_results:
-                draw_panel(screen, game)
+                draw_panel(screen, game, player_pos=player_pos, show_heatmap=show_heatmap)
                 draw_path_comparison(screen, game, player_path, optimal_path)
             else:
                 draw_results(screen, game, tile=24, origin=(0, 0))
@@ -341,7 +342,7 @@ def test_headless_50_frames_without_overlays():
             screen.fill((30, 35, 50))
             draw_map(screen, game)
             draw_entities(screen, game, player_pos)
-            draw_panel(screen, game)
+            draw_panel(screen, game, player_pos=player_pos, show_heatmap=False)
 
         assert True
 
@@ -363,8 +364,8 @@ def test_legacy_heatmap_and_path_comparison():
         player_path = [player_pos]
         optimal_path = compute_optimal_path(game.grid)
 
-        # Test legacy heatmap overlay
-        draw_heatmap_overlay(screen, game, player_pos)
+        # Test legacy heatmap overlay (with new signature)
+        draw_heatmap_overlay(screen, game, player_pos, tile=24, origin=(0, 0))
 
         # Test legacy path comparison
         draw_path_comparison(screen, game, player_path, optimal_path)
