@@ -13,7 +13,13 @@ try:
 except ImportError:
     PYGAME_AVAILABLE = False
 
-from gui import make_game, window_size, draw_map, draw_entities, draw_panel, run_headless_simulation, init_sprite_cache, load_sprite
+from gui import (
+    make_game, window_size, draw_map, draw_entities, draw_panel,
+    run_headless_simulation, init_sprite_cache, load_sprite,
+    OVERLAYS, draw_heatmap_overlay, draw_path_comparison,
+    compute_optimal_path, draw_heatmap, draw_enemy_overlay,
+    draw_results, recorder,
+)
 
 
 @pytest.mark.skipif(not PYGAME_AVAILABLE, reason="pygame not installed")
@@ -175,6 +181,195 @@ def test_sprite_cache_with_dummy_pngs():
             for name in expected_names:
                 assert cache[name] is not None
                 assert isinstance(cache[name], pygame.Surface)
+
+    finally:
+        pygame.quit()
+
+
+@pytest.mark.skipif(not PYGAME_AVAILABLE, reason="pygame not installed")
+def test_overlay_registry():
+    """Test OVERLAYS registry exists with expected keys."""
+    assert "heatmap" in OVERLAYS
+    assert "enemy_paths" in OVERLAYS
+    assert "replay" in OVERLAYS
+    assert "results" in OVERLAYS
+    # All should default to False
+    assert OVERLAYS["heatmap"] is False
+    assert OVERLAYS["enemy_paths"] is False
+    assert OVERLAYS["replay"] is False
+    assert OVERLAYS["results"] is False
+
+
+@pytest.mark.skipif(not PYGAME_AVAILABLE, reason="pygame not installed")
+def test_plug_in_functions_exist():
+    """Test that plug-in function imports work (with fallback stubs)."""
+    pygame.init()
+    pygame.display.init()
+
+    try:
+        game = make_game(level=1, seed=42)
+        w, h = window_size(game.grid)
+        screen = pygame.Surface((w, h))
+
+        # These should not raise ImportError - they have fallback stubs
+        draw_heatmap(screen, game, tile=24, origin=(0, 0))
+        draw_enemy_overlay(screen, game, tile=24, origin=(0, 0))
+        draw_results(screen, game, tile=24, origin=(0, 0))
+
+        # Test the internal draw_panel_plugin fallback by importing gui module
+        import gui
+        # The fallback is defined in gui module's namespace
+        gui.draw_panel_plugin(screen, game, tile=24, origin=(0, 0))
+
+        # Recorder should have record and finish_round methods
+        recorder.record(game)
+        recorder.finish_round("caught")
+        recorder.finish_round("escaped")
+
+    finally:
+        pygame.quit()
+
+
+@pytest.mark.skipif(not PYGAME_AVAILABLE, reason="pygame not installed")
+def test_headless_50_frames_with_overlays():
+    """Test 50 frames with all overlay toggles, without plug-in files present."""
+    pygame.init()
+    pygame.display.init()
+
+    try:
+        game = make_game(level=1, seed=42)
+        w, h = window_size(game.grid)
+        screen = pygame.Surface((w, h))
+
+        player_pos = game.grid.start
+        player_path = [player_pos]
+        optimal_path = compute_optimal_path(game.grid)
+        round_ended = False
+
+        # Enable all overlays
+        show_heatmap = True
+        show_enemy_paths = True
+        show_replay = True
+        show_results = True
+        show_path_comparison = True
+
+        for frame in range(50):
+            # Simulate a move every few frames
+            if frame % 5 == 0 and not round_ended:
+                # Try to move right, then down, etc.
+                moves = [(1, 0), (0, 1), (-1, 0), (0, -1)]
+                for dx, dy in moves:
+                    target = (player_pos[0] + dx, player_pos[1] + dy)
+                    if game.grid.is_walkable(target):
+                        caught, got_key, escaped = game.step(target)
+                        player_pos = target
+                        player_path.append(player_pos)
+                        round_ended = caught or escaped
+                        recorder.record(game)
+                        if round_ended:
+                            result = "caught" if caught else "escaped"
+                            recorder.finish_round(result)
+                        break
+
+            if round_ended:
+                game.reset_enemies()
+                player_pos = game.grid.start
+                player_path = [player_pos]
+                round_ended = False
+
+            # Draw with all overlays enabled
+            screen.fill((30, 35, 50))  # COL_FLOOR
+            draw_map(screen, game)
+
+            if show_heatmap:
+                draw_heatmap(screen, game, tile=24, origin=(0, 0))
+
+            if show_enemy_paths:
+                draw_enemy_overlay(screen, game, tile=24, origin=(0, 0))
+
+            draw_entities(screen, game, player_pos)
+
+            if show_replay:
+                # Replay would draw here - recorder is called above
+                pass
+
+            if not show_results:
+                draw_panel(screen, game)
+                draw_path_comparison(screen, game, player_path, optimal_path)
+            else:
+                draw_results(screen, game, tile=24, origin=(0, 0))
+
+        # If we got here without exception, test passes
+        assert True
+
+    finally:
+        pygame.quit()
+
+
+@pytest.mark.skipif(not PYGAME_AVAILABLE, reason="pygame not installed")
+def test_headless_50_frames_without_overlays():
+    """Test 50 frames without overlays (baseline)."""
+    pygame.init()
+    pygame.display.init()
+
+    try:
+        game = make_game(level=1, seed=42)
+        w, h = window_size(game.grid)
+        screen = pygame.Surface((w, h))
+
+        player_pos = game.grid.start
+        round_ended = False
+
+        for frame in range(50):
+            if frame % 5 == 0 and not round_ended:
+                moves = [(1, 0), (0, 1), (-1, 0), (0, -1)]
+                for dx, dy in moves:
+                    target = (player_pos[0] + dx, player_pos[1] + dy)
+                    if game.grid.is_walkable(target):
+                        caught, got_key, escaped = game.step(target)
+                        player_pos = target
+                        round_ended = caught or escaped
+                        if round_ended:
+                            break
+
+            if round_ended:
+                game.reset_enemies()
+                player_pos = game.grid.start
+                round_ended = False
+
+            # Draw without overlays
+            screen.fill((30, 35, 50))
+            draw_map(screen, game)
+            draw_entities(screen, game, player_pos)
+            draw_panel(screen, game)
+
+        assert True
+
+    finally:
+        pygame.quit()
+
+
+@pytest.mark.skipif(not PYGAME_AVAILABLE, reason="pygame not installed")
+def test_legacy_heatmap_and_path_comparison():
+    """Test legacy built-in overlay functions still work."""
+    pygame.init()
+    pygame.display.init()
+
+    try:
+        game = make_game(level=1, seed=42)
+        w, h = window_size(game.grid)
+        screen = pygame.Surface((w, h))
+        player_pos = game.grid.start
+        player_path = [player_pos]
+        optimal_path = compute_optimal_path(game.grid)
+
+        # Test legacy heatmap overlay
+        draw_heatmap_overlay(screen, game, player_pos)
+
+        # Test legacy path comparison
+        draw_path_comparison(screen, game, player_path, optimal_path)
+
+        assert True
 
     finally:
         pygame.quit()

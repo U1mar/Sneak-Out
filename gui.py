@@ -1,4 +1,4 @@
-"""Pygame GUI for the Adaptive Enemies game - playable version."""
+"""Pygame GUI for the Adaptive Enemies game - playable version with plug-in support."""
 from __future__ import annotations
 
 import os
@@ -15,59 +15,194 @@ from grid import Grid, Position
 from game.engine import Game
 from game.levels import get_archetype_for_level, get_map_size_for_level, get_num_levels
 
+# Import constants from gui_constants
+from gui_constants import (
+    TILE, PANEL_W,
+    COL_WALL, COL_FLOOR, COL_START, COL_VAULT, COL_EXIT,
+    COL_PLAYER, COL_ENEMY_1, COL_ENEMY_2, COL_ENEMY_3, COL_ENEMIES,
+    COL_PANEL_BG, COL_PANEL_TEXT, COL_PANEL_ACCENT, COL_CAUGHT, COL_ESCAPED,
+    COL_STATUS_BG, COL_STATUS_TEXT, COL_GRID_LINE, COL_PANEL_BORDER, COL_STATUS_BORDER,
+    _SPRITE_NAMES, MENU_TITLE, MENU_FONT_SIZE, MENU_ITEM_FONT_SIZE, MENU_SMALL_FONT_SIZE,
+)
 
 # ============================================================
-# CONSTANTS
+# KEY MAPPINGS (require pygame)
 # ============================================================
 
-TILE = 24
-PANEL_W = 260
+if pygame:
+    MOVE_KEYS = {
+        pygame.K_w: (0, -1), pygame.K_UP: (0, -1),
+        pygame.K_s: (0, 1), pygame.K_DOWN: (0, 1),
+        pygame.K_a: (-1, 0), pygame.K_LEFT: (-1, 0),
+        pygame.K_d: (1, 0), pygame.K_RIGHT: (1, 0),
+        pygame.K_SPACE: (0, 0),  # wait
+    }
 
-# Colours (R, G, B)
-COL_WALL = (40, 40, 50)       # dark grey
-COL_FLOOR = (30, 35, 50)      # dark blue-grey
-COL_START = (100, 150, 255)   # blue (distinct from exit/vault)
-COL_VAULT = (180, 100, 220)   # purple
-COL_EXIT = (80, 220, 80)      # green (bright)
-COL_PLAYER = (50, 200, 220)   # cyan
-COL_ENEMY_1 = (220, 60, 60)   # red
-COL_ENEMY_2 = (230, 140, 40)  # orange
-COL_ENEMY_3 = (220, 200, 50)  # yellow
-COL_ENEMIES = [COL_ENEMY_1, COL_ENEMY_2, COL_ENEMY_3]
+    # UI toggle keys for plug-in overlays
+    TOGGLE_HEATMAP = pygame.K_h        # H - heatmap
+    TOGGLE_ENEMY_PATHS = pygame.K_e    # E - enemy paths
+    TOGGLE_REPLAY = pygame.K_p         # P - replay
+    TOGGLE_RESULTS = pygame.K_g        # G - results
+    TOGGLE_PATH_COMPARISON = pygame.K_c  # C - path comparison (legacy)
+else:
+    MOVE_KEYS = {}
+    TOGGLE_HEATMAP = TOGGLE_ENEMY_PATHS = TOGGLE_REPLAY = TOGGLE_RESULTS = TOGGLE_PATH_COMPARISON = None
 
-# UI colours
-COL_PANEL_BG = (20, 22, 30)
-COL_PANEL_TEXT = (200, 200, 210)
-COL_PANEL_ACCENT = (120, 180, 255)
-COL_CAUGHT = (220, 60, 60)     # red
-COL_ESCAPED = (80, 220, 80)    # green
-COL_STATUS_BG = (15, 15, 20)
-COL_STATUS_TEXT = (200, 200, 210)
 
-# Key mapping
-MOVE_KEYS = {
-    pygame.K_w: (0, -1), pygame.K_UP: (0, -1),
-    pygame.K_s: (0, 1), pygame.K_DOWN: (0, 1),
-    pygame.K_a: (-1, 0), pygame.K_LEFT: (-1, 0),
-    pygame.K_d: (1, 0), pygame.K_RIGHT: (1, 0),
-    pygame.K_SPACE: (0, 0),  # wait
+# ============================================================
+# OVERLAY REGISTRY - plug-in toggles
+# ============================================================
+
+OVERLAYS = {
+    "heatmap": False,
+    "enemy_paths": False,
+    "replay": False,
+    "results": False,
 }
 
-# UI toggle keys
-TOGGLE_HEATMAP = pygame.K_h
-TOGGLE_PATH_COMPARISON = pygame.K_p
+
+# ============================================================
+# PLUG-IN IMPORTS (graceful fallback if module doesn't exist)
+# ============================================================
+
+# gui_heatmap.draw_heatmap(screen, game, tile=24, origin=(0, 0))
+try:
+    from gui_heatmap import draw_heatmap
+except ImportError:
+    def draw_heatmap(screen, game, tile=24, origin=(0, 0)):
+        pass
+
+# gui_enemy_overlay.draw_enemy_overlay(screen, game, tile=24, origin=(0, 0))
+try:
+    from gui_enemy_overlay import draw_enemy_overlay
+except ImportError:
+    def draw_enemy_overlay(screen, game, tile=24, origin=(0, 0)):
+        pass
+
+# gui_panel.draw_panel(screen, game, tile=24, origin=(0, 0))
+try:
+    from gui_panel import draw_panel as draw_panel_plugin
+except ImportError:
+    def draw_panel_plugin(screen, game, tile=24, origin=(0, 0)):
+        pass
+
+# gui_results.draw_results(screen, game, tile=24, origin=(0, 0))
+try:
+    from gui_results import draw_results
+except ImportError:
+    def draw_results(screen, game, tile=24, origin=(0, 0)):
+        pass
+
+# gui_replay.recorder = Recorder() with record(game) and finish_round(result)
+try:
+    from gui_replay import recorder
+except ImportError:
+    class _DummyRecorder:
+        def record(self, game):
+            pass
+        def finish_round(self, result):
+            pass
+    recorder = _DummyRecorder()
+
+
+# ============================================================
+# LEGACY OVERLAY FUNCTIONS (built-in, not plug-ins)
+# ============================================================
+
+def draw_heatmap_overlay(screen: "pygame.Surface", game: Game, player_pos: Position) -> None:
+    """Draw the tracker probability heatmap overlay on the map (legacy built-in)."""
+    grid = game.grid
+    tracker = game.tracker
+
+    prob_map = tracker.probability_map()
+    if not prob_map:
+        return
+
+    # Heatmap gradient colors (blue -> cyan -> yellow -> red)
+    MIN_ALPHA = 100   # Minimum alpha even for low probabilities
+    MAX_ALPHA = 220   # Maximum alpha for high probabilities
+
+    def get_heat_color(prob: float) -> Tuple[int, int, int, int]:
+        if prob <= 0.0:
+            return (0, 0, 0, 0)
+        alpha = int(MIN_ALPHA + (MAX_ALPHA - MIN_ALPHA) * prob)
+
+        if prob < 0.25:
+            t = prob / 0.25
+            return (0, int(255 * t), 255, alpha)
+        elif prob < 0.5:
+            t = (prob - 0.25) / 0.25
+            return (int(255 * t), 255, int(255 * (1 - t)), alpha)
+        elif prob < 0.75:
+            t = (prob - 0.5) / 0.25
+            return (255, int(255 * (1 - t)), 0, alpha)
+        else:
+            t = (prob - 0.75) / 0.25
+            return (255, int(100 * (1 - t)), 0, alpha)
+
+    for pos, prob in prob_map.items():
+        if prob <= 0.0:
+            continue
+        x, y = pos
+        rect = pygame.Rect(x * TILE, y * TILE, TILE, TILE)
+        color = get_heat_color(prob)
+        heat_surf = pygame.Surface((TILE, TILE), pygame.SRCALPHA)
+        heat_surf.fill(color)
+        screen.blit(heat_surf, rect)
+
+
+def draw_path_comparison(screen: "pygame.Surface", game: Game, player_path: List[Position],
+                          optimal_path: List[Position]) -> None:
+    """Draw both player path and optimal path for comparison (legacy built-in)."""
+    # Draw optimal path in green (dashed/semi-transparent)
+    if optimal_path:
+        opt_color = (0, 255, 0, 180)  # Green with alpha
+        for i, pos in enumerate(optimal_path):
+            x, y = pos
+            rect = pygame.Rect(x * TILE + 4, y * TILE + 4, TILE - 8, TILE - 8)
+            path_surf = pygame.Surface((TILE - 8, TILE - 8), pygame.SRCALPHA)
+            path_surf.fill(opt_color)
+            screen.blit(path_surf, rect)
+
+            if i % 3 == 0:
+                font = pygame.font.Font(None, 14)
+                step_text = font.render(str(i), True, (0, 200, 0))
+                text_rect = step_text.get_rect(center=(x * TILE + TILE // 2, y * TILE + TILE // 2))
+                screen.blit(step_text, text_rect)
+
+    # Draw player's actual path in cyan
+    if player_path:
+        player_color = (0, 200, 255, 200)  # Cyan with alpha
+        for i, pos in enumerate(player_path):
+            x, y = pos
+            rect = pygame.Rect(x * TILE + 2, y * TILE + 2, TILE - 4, TILE - 4)
+            path_surf = pygame.Surface((TILE - 4, TILE - 4), pygame.SRCALPHA)
+            path_surf.fill(player_color)
+            screen.blit(path_surf, rect)
+
+            if i % 3 == 0:
+                font = pygame.font.Font(None, 12)
+                step_text = font.render(str(i), True, (0, 150, 255))
+                text_rect = step_text.get_rect(center=(x * TILE + TILE // 2, y * TILE + TILE // 2))
+                screen.blit(step_text, text_rect)
+
+    # Draw legend for path comparison
+    font = pygame.font.Font(None, 16)
+    legend_y = 10
+    pygame.draw.rect(screen, (0, 255, 0, 180), (10, legend_y, 20, 20))
+    opt_label = font.render("Optimal Path", True, (0, 255, 0))
+    screen.blit(opt_label, (35, legend_y))
+    legend_y += 22
+    pygame.draw.rect(screen, (0, 200, 255, 200), (10, legend_y, 20, 20))
+    player_label = font.render("Your Path", True, (0, 200, 255))
+    screen.blit(player_label, (35, legend_y))
 
 
 # ============================================================
 # SPRITE LOADING (optional pixel-art assets)
 # ============================================================
 
-_SPRITE_NAMES = [
-    "wall", "floor", "start", "vault", "exit",
-    "player", "enemy_patrol", "enemy_chase", "enemy_flank"
-]
-
-def load_sprite(name: str, size: int, cache: Dict[str, "pygame.Surface"]) -> Optional["pygame.Surface"]:
+def load_sprite(name: str, size: int, cache: Dict[str, Optional["pygame.Surface"]]) -> Optional["pygame.Surface"]:
     """
     Load a sprite from assets/<name>.png and scale to size x size.
     Returns the cached surface if already loaded, None if file doesn't exist.
@@ -114,116 +249,9 @@ def compute_optimal_path(grid: Grid) -> List[Position]:
     return path1 + path2[1:]
 
 
-def draw_heatmap_overlay(screen: "pygame.Surface", game: Game, player_pos: Position) -> None:
-    """Draw the tracker probability heatmap overlay on the map."""
-    grid = game.grid
-    tracker = game.tracker
-
-    prob_map = tracker.probability_map()
-    if not prob_map:
-        return
-
-    # Heatmap gradient colors (blue -> cyan -> yellow -> red)
-    # Higher base alpha for better visibility
-    MIN_ALPHA = 100   # Minimum alpha even for low probabilities
-    MAX_ALPHA = 220   # Maximum alpha for high probabilities
-
-    def get_heat_color(prob: float) -> Tuple[int, int, int, int]:
-        # prob is 0-1, map to color with alpha
-        if prob <= 0.0:
-            return (0, 0, 0, 0)
-        # Interpolate alpha between MIN_ALPHA and MAX_ALPHA based on probability
-        alpha = int(MIN_ALPHA + (MAX_ALPHA - MIN_ALPHA) * prob)
-
-        if prob < 0.25:
-            # Blue to cyan
-            t = prob / 0.25
-            return (0, int(255 * t), 255, alpha)
-        elif prob < 0.5:
-            # Cyan to yellow
-            t = (prob - 0.25) / 0.25
-            return (int(255 * t), 255, int(255 * (1 - t)), alpha)
-        elif prob < 0.75:
-            # Yellow to orange
-            t = (prob - 0.5) / 0.25
-            return (255, int(255 * (1 - t)), 0, alpha)
-        else:
-            # Orange to red
-            t = (prob - 0.75) / 0.25
-            return (255, int(100 * (1 - t)), 0, alpha)
-
-    for pos, prob in prob_map.items():
-        if prob <= 0.0:
-            continue
-        x, y = pos
-        rect = pygame.Rect(x * TILE, y * TILE, TILE, TILE)
-        color = get_heat_color(prob)
-        # Create a surface with per-pixel alpha for the heatmap
-        heat_surf = pygame.Surface((TILE, TILE), pygame.SRCALPHA)
-        heat_surf.fill(color)
-        screen.blit(heat_surf, rect)
-
-
-def draw_path_comparison(screen: "pygame.Surface", game: Game, player_path: List[Position],
-                          optimal_path: List[Position]) -> None:
-    """Draw both player path and optimal path for comparison."""
-    # Draw optimal path in green (dashed/semi-transparent)
-    if optimal_path:
-        opt_color = (0, 255, 0, 180)  # Green with alpha
-        for i, pos in enumerate(optimal_path):
-            x, y = pos
-            rect = pygame.Rect(x * TILE + 4, y * TILE + 4, TILE - 8, TILE - 8)
-            # Create surface for semi-transparent path
-            path_surf = pygame.Surface((TILE - 8, TILE - 8), pygame.SRCALPHA)
-            path_surf.fill(opt_color)
-            screen.blit(path_surf, rect)
-
-            # Draw step number on optimal path
-            if i % 3 == 0:  # Every 3rd step to avoid clutter
-                font = pygame.font.Font(None, 14)
-                step_text = font.render(str(i), True, (0, 200, 0))
-                text_rect = step_text.get_rect(center=(x * TILE + TILE // 2, y * TILE + TILE // 2))
-                screen.blit(step_text, text_rect)
-
-    # Draw player's actual path in cyan
-    if player_path:
-        player_color = (0, 200, 255, 200)  # Cyan with alpha
-        for i, pos in enumerate(player_path):
-            x, y = pos
-            rect = pygame.Rect(x * TILE + 2, y * TILE + 2, TILE - 4, TILE - 4)
-            path_surf = pygame.Surface((TILE - 4, TILE - 4), pygame.SRCALPHA)
-            path_surf.fill(player_color)
-            screen.blit(path_surf, rect)
-
-            # Draw step number on player path
-            if i % 3 == 0:
-                font = pygame.font.Font(None, 12)
-                step_text = font.render(str(i), True, (0, 150, 255))
-                text_rect = step_text.get_rect(center=(x * TILE + TILE // 2, y * TILE + TILE // 2))
-                screen.blit(step_text, text_rect)
-
-    # Draw legend for path comparison
-    font = pygame.font.Font(None, 16)
-    legend_y = 10
-    # Optimal path legend
-    pygame.draw.rect(screen, (0, 255, 0, 180), (10, legend_y, 20, 20))
-    opt_label = font.render("Optimal Path", True, (0, 255, 0))
-    screen.blit(opt_label, (35, legend_y))
-    legend_y += 22
-    # Player path legend
-    pygame.draw.rect(screen, (0, 200, 255, 200), (10, legend_y, 20, 20))
-    player_label = font.render("Your Path", True, (0, 200, 255))
-    screen.blit(player_label, (35, legend_y))
-
 # ============================================================
 # MENU SYSTEM
 # ============================================================
-
-MENU_TITLE = "Adaptive Enemies"
-MENU_FONT_SIZE = 48
-MENU_ITEM_FONT_SIZE = 28
-MENU_SMALL_FONT_SIZE = 20
-
 
 def build_menu_level_entries() -> List[Tuple[int, str, str]]:
     """Build list of (level_number, archetype_name, size_string) for all levels."""
@@ -303,7 +331,7 @@ def draw_menu(screen: "pygame.Surface", selected_idx: int, level_entries: List[T
         screen.blit(size_surf, size_rect)
 
     # Controls hint
-    hint_text = "UP/DOWN: Select  |  ENTER: Start (auto seed)  |  H: Heatmap  |  P: Path Compare  |  ESC/Q: Quit"
+    hint_text = "UP/DOWN: Select  |  ENTER: Start (auto seed)  |  H: Heatmap  |  E: Enemy Paths  |  P: Replay  |  G: Results  |  ESC/Q: Quit"
     hint_surf = small_font.render(hint_text, True, (120, 120, 130))
     hint_rect = hint_surf.get_rect(center=(center_x, h - 50))
     screen.blit(hint_surf, hint_rect)
@@ -400,7 +428,7 @@ def draw_map(screen: "pygame.Surface", game: Game, sprites: Optional[Dict[str, O
                         pygame.draw.rect(screen, COL_EXIT, rect)
 
             # Grid lines (subtle)
-            pygame.draw.rect(screen, (25, 28, 38), rect, 1)
+            pygame.draw.rect(screen, COL_GRID_LINE, rect, 1)
 
 
 def draw_entities(screen: "pygame.Surface", game: Game, player_pos: Position, sprites: Optional[Dict[str, Optional["pygame.Surface"]]] = None) -> None:
@@ -462,7 +490,7 @@ def draw_panel(screen: "pygame.Surface", game: Game) -> None:
     panel_x = grid.width * TILE
     panel_rect = pygame.Rect(panel_x, 0, PANEL_W, grid.height * TILE)
     pygame.draw.rect(screen, COL_PANEL_BG, panel_rect)
-    pygame.draw.line(screen, (50, 55, 70), (panel_x, 0), (panel_x, grid.height * TILE), 2)
+    pygame.draw.line(screen, COL_PANEL_BORDER, (panel_x, 0), (panel_x, grid.height * TILE), 2)
 
     font = pygame.font.Font(None, 20)
     small_font = pygame.font.Font(None, 18)
@@ -533,6 +561,10 @@ def draw_panel(screen: "pygame.Surface", game: Game) -> None:
         "WASD / Arrows - Move",
         "SPACE - Wait",
         "R - Restart round",
+        "H - Toggle Heatmap",
+        "E - Toggle Enemy Paths",
+        "P - Toggle Replay",
+        "G - Toggle Results",
         "ESC / Q - Quit",
     ]
     for ctrl in controls:
@@ -547,7 +579,7 @@ def draw_status_bar(screen: "pygame.Surface", game: Game, player_pos: Position) 
     map_h = grid.height * TILE
     bar_rect = pygame.Rect(0, map_h, grid.width * TILE, 30)
     pygame.draw.rect(screen, COL_STATUS_BG, bar_rect)
-    pygame.draw.line(screen, (50, 55, 70), (0, map_h), (grid.width * TILE, map_h), 2)
+    pygame.draw.line(screen, COL_STATUS_BORDER, (0, map_h), (grid.width * TILE, map_h), 2)
 
     font = pygame.font.Font(None, 20)
     key_status = "YES" if game.got_key else "NO"
@@ -601,39 +633,47 @@ def draw_banner(screen: "pygame.Surface", game: Game, caught: bool, escaped: boo
     screen.blit(sub_surf, sub_rect)
 
 
-def handle_input(event: "pygame.event.Event", game: Game, player_pos: Position) -> Tuple[Position, bool, bool, bool, bool]:
-    """
-    Handle a key event. Returns (new_player_pos, round_ended, caught, escaped, should_quit).
-    """
-    if event.type != pygame.KEYDOWN:
-        return player_pos, False, False, False, False
+def draw_round_end_menu(screen: "pygame.Surface", game: Game, caught: bool, escaped: bool) -> None:
+    """Draw the round end menu overlay with options."""
+    grid = game.grid
+    map_w = grid.width * TILE
+    map_h = grid.height * TILE
 
-    # Quit
-    if event.key in (pygame.K_ESCAPE, pygame.K_q):
-        return player_pos, False, False, False, True
+    # Semi-transparent overlay
+    overlay = pygame.Surface((map_w, map_h), pygame.SRCALPHA)
+    overlay.fill((0, 0, 0, 200))
+    screen.blit(overlay, (0, 0))
 
-    # Restart round
-    if event.key == pygame.K_r:
-        game.reset_enemies()
-        return game.grid.start, False, False, False, False
+    font = pygame.font.Font(None, 48)
+    small_font = pygame.font.Font(None, 28)
 
-    # Movement keys
-    if event.key in MOVE_KEYS:
-        dx, dy = MOVE_KEYS[event.key]
-        target = (player_pos[0] + dx, player_pos[1] + dy)
+    if caught:
+        color = COL_CAUGHT
+        main_text = "CAUGHT"
+    else:
+        color = COL_ESCAPED
+        main_text = "ESCAPED"
 
-        # Only move if walkable
-        if game.grid.is_walkable(target):
-            caught, got_key, escaped = game.step(target)
-            round_ended = caught or escaped
+    main_surf = font.render(main_text, True, color)
+    main_rect = main_surf.get_rect(center=(map_w // 2, map_h // 2 - 80))
+    screen.blit(main_surf, main_rect)
 
-            if round_ended:
-                # Round ended - return actual caught/escaped status
-                return target, True, caught, escaped, False
+    # Options
+    options = [
+        ("ENTER", "Next Round (learning kept)"),
+        ("M", "Main Menu"),
+        ("Q / ESC", "Quit"),
+    ]
 
-            return target, False, False, False, False
-
-    return player_pos, False, False, False, False
+    y = map_h // 2
+    for key, desc in options:
+        key_surf = small_font.render(key, True, COL_PANEL_ACCENT)
+        desc_surf = small_font.render(desc, True, COL_PANEL_TEXT)
+        key_rect = key_surf.get_rect(midright=(map_w // 2 - 20, y))
+        desc_rect = desc_surf.get_rect(midleft=(map_w // 2 + 20, y))
+        screen.blit(key_surf, key_rect)
+        screen.blit(desc_surf, desc_rect)
+        y += 40
 
 
 def run(level: int = 1, seed: Optional[int] = None) -> None:
@@ -666,8 +706,11 @@ def run(level: int = 1, seed: Optional[int] = None) -> None:
     escaped = False
     show_round_end_menu = False
 
-    # UI state
+    # UI state for overlays
     show_heatmap = False
+    show_enemy_paths = False
+    show_replay = False
+    show_results = False
     show_path_comparison = False
     player_path: List[Position] = []  # Track player's path for comparison
     optimal_path: List[Position] = []  # Pre-computed optimal path
@@ -711,9 +754,16 @@ def run(level: int = 1, seed: Optional[int] = None) -> None:
                     show_round_end_menu = False
                     # Reset UI state and path tracking for new game
                     show_heatmap = False
+                    show_enemy_paths = False
+                    show_replay = False
+                    show_results = False
                     show_path_comparison = False
                     player_path = [player_pos]  # Start with initial position
                     optimal_path = compute_optimal_path(game.grid)
+                    OVERLAYS["heatmap"] = False
+                    OVERLAYS["enemy_paths"] = False
+                    OVERLAYS["replay"] = False
+                    OVERLAYS["results"] = False
                 continue
 
             # In round end menu
@@ -765,6 +815,16 @@ def run(level: int = 1, seed: Optional[int] = None) -> None:
                 player_path = [player_pos]  # Reset path on restart
             elif event.key == TOGGLE_HEATMAP:
                 show_heatmap = not show_heatmap
+                OVERLAYS["heatmap"] = show_heatmap
+            elif event.key == TOGGLE_ENEMY_PATHS:
+                show_enemy_paths = not show_enemy_paths
+                OVERLAYS["enemy_paths"] = show_enemy_paths
+            elif event.key == TOGGLE_REPLAY:
+                show_replay = not show_replay
+                OVERLAYS["replay"] = show_replay
+            elif event.key == TOGGLE_RESULTS:
+                show_results = not show_results
+                OVERLAYS["results"] = show_results
             elif event.key == TOGGLE_PATH_COMPARISON:
                 show_path_comparison = not show_path_comparison
             elif event.key in MOVE_KEYS:
@@ -776,8 +836,15 @@ def run(level: int = 1, seed: Optional[int] = None) -> None:
                     player_pos = target
                     player_path.append(player_pos)  # Track player's path
                     round_ended = caught or escaped
+
+                    # Record game state for replay
+                    recorder.record(game)
+
                     if round_ended:
                         show_round_end_menu = True
+                        # Finish round recording
+                        result = "caught" if caught else "escaped"
+                        recorder.finish_round(result)
 
         # Draw
         if in_menu:
@@ -788,72 +855,48 @@ def run(level: int = 1, seed: Optional[int] = None) -> None:
         else:
             # Game screen
             screen.fill(COL_FLOOR)
-            draw_map(screen, game, sprites)
-            draw_entities(screen, game, player_pos, sprites)
 
-            # Draw heatmap overlay if enabled
-            if show_heatmap:
-                draw_heatmap_overlay(screen, game, player_pos)
+            # If results overlay is on, draw results screen instead of game
+            if show_results:
+                draw_results(screen, game, tile=TILE, origin=(0, 0))
+            else:
+                # Standard draw order: map -> heatmap -> enemy paths -> entities -> side panel -> banner
+                draw_map(screen, game, sprites)
 
-            # Draw path comparison if enabled
-            if show_path_comparison:
-                draw_path_comparison(screen, game, player_path, optimal_path)
+                # Heatmap overlay
+                if show_heatmap:
+                    draw_heatmap(screen, game, tile=TILE, origin=(0, 0))
 
-            draw_status_bar(screen, game, player_pos)
-            draw_panel(screen, game)
+                # Enemy paths overlay
+                if show_enemy_paths:
+                    draw_enemy_overlay(screen, game, tile=TILE, origin=(0, 0))
 
-            if round_ended:
-                draw_banner(screen, game, caught, escaped)
-                # Draw round end menu options
-                draw_round_end_menu(screen, game, caught, escaped)
+                # Entities
+                draw_entities(screen, game, player_pos, sprites)
+
+                # Replay overlay (draws on top of entities)
+                if show_replay:
+                    # Replay module would draw here - currently just uses recorder
+                    pass
+
+                # Side panel
+                draw_panel(screen, game)
+
+                # Status bar
+                draw_status_bar(screen, game, player_pos)
+
+                # Path comparison overlay (legacy, draws on top)
+                if show_path_comparison:
+                    draw_path_comparison(screen, game, player_path, optimal_path)
+
+                if round_ended:
+                    draw_banner(screen, game, caught, escaped)
+                    draw_round_end_menu(screen, game, caught, escaped)
 
         pygame.display.flip()
         clock.tick(30)
 
     pygame.quit()
-
-
-def draw_round_end_menu(screen: "pygame.Surface", game: Game, caught: bool, escaped: bool) -> None:
-    """Draw the round end menu overlay with options."""
-    grid = game.grid
-    map_w = grid.width * TILE
-    map_h = grid.height * TILE
-
-    # Semi-transparent overlay
-    overlay = pygame.Surface((map_w, map_h), pygame.SRCALPHA)
-    overlay.fill((0, 0, 0, 200))
-    screen.blit(overlay, (0, 0))
-
-    font = pygame.font.Font(None, 48)
-    small_font = pygame.font.Font(None, 28)
-
-    if caught:
-        color = COL_CAUGHT
-        main_text = "CAUGHT"
-    else:
-        color = COL_ESCAPED
-        main_text = "ESCAPED"
-
-    main_surf = font.render(main_text, True, color)
-    main_rect = main_surf.get_rect(center=(map_w // 2, map_h // 2 - 80))
-    screen.blit(main_surf, main_rect)
-
-    # Options
-    options = [
-        ("ENTER", "Next Round (learning kept)"),
-        ("M", "Main Menu"),
-        ("Q / ESC", "Quit"),
-    ]
-
-    y = map_h // 2
-    for key, desc in options:
-        key_surf = small_font.render(key, True, COL_PANEL_ACCENT)
-        desc_surf = small_font.render(desc, True, COL_PANEL_TEXT)
-        key_rect = key_surf.get_rect(midright=(map_w // 2 - 20, y))
-        desc_rect = desc_surf.get_rect(midleft=(map_w // 2 + 20, y))
-        screen.blit(key_surf, key_rect)
-        screen.blit(desc_surf, desc_rect)
-        y += 40
 
 
 def run_headless_simulation(level: int = 1, seed: Optional[int] = None, num_steps: int = 20) -> None:
