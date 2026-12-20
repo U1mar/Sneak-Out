@@ -15,7 +15,7 @@ import matplotlib.pyplot as plt
 
 from game.grid import Grid, Position
 from game.engine import Game
-from sim.bots import fixed_route_bot
+from sim.bots import FixedRouteBot
 from ai.learning import Tracker
 
 RESULTS_CSV = Path(__file__).parent.parent / "results" / "results.csv"
@@ -87,10 +87,12 @@ def plot_prediction_accuracy(rows: List[Dict]):
 
 def plot_heatmap():
     """Run a FixedRouteBot game and plot tracker heatmap."""
-    game = Game()
+    game = Game(level=1, seed=42)
+    bot = FixedRouteBot(seed=42)
     # Run 30 rounds to accumulate tracker data
     for _ in range(30):
-        game.play_round(fixed_route_bot, max_turns=500)
+        bot.new_round()
+        game.play_round(bot, max_turns=500)
         game.reset_enemies()
 
     tracker = game.tracker
