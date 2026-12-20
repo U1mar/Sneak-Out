@@ -8,7 +8,7 @@ import os
 
 import readchar
 
-from grid import Grid, Position
+from game.grid import Grid, Position
 from game.engine import Game
 from game.ui import GameUI, build_level_table
 from game.levels import get_num_levels
@@ -18,6 +18,18 @@ def parse_args() -> argparse.Namespace:
     """Parse command line arguments."""
     parser = argparse.ArgumentParser(description="Adaptive Enemies Game")
     parser.add_argument("--gui", action="store_true", help="Launch the Pygame GUI with start menu")
+    parser.add_argument("--level", type=int, default=1, help="Initial level for GUI/demo (1-4)")
+    parser.add_argument("--seed", type=int, default=None, help="Optional fixed seed for GUI/demo")
+    parser.add_argument(
+        "--demo",
+        choices=["fixed", "rotating"],
+        default=None,
+        help="Start GUI directly in bot demo mode (fixed or rotating)",
+    )
+    parser.add_argument("--rounds", type=int, default=15, help="Number of rounds for demo mode (5-50)")
+    parser.add_argument("--speed", type=int, default=8, help="Demo tick speed in turns/sec (2-20)")
+    parser.add_argument("--seconds", type=float, default=None, help="Optional auto-exit duration for headless runs")
+    parser.add_argument("--screenshot", type=str, default=None, help="Optional PNG path to save on auto-exit")
     return parser.parse_args()
 
 
@@ -202,7 +214,15 @@ if __name__ == "__main__":
         # Launch GUI mode
         try:
             from gui import run as run_gui
-            run_gui()
+            run_gui(
+                level=args.level,
+                seed=args.seed,
+                demo_mode=args.demo,
+                demo_rounds=args.rounds,
+                demo_speed=args.speed,
+                max_seconds=args.seconds,
+                screenshot_path=args.screenshot,
+            )
         except ImportError as e:
             print(f"GUI not available: {e}")
             print("Install pygame with: pip install pygame")

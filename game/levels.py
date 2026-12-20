@@ -6,7 +6,7 @@ from collections import deque
 import random
 import hashlib
 
-from grid import Grid, Position
+from game.grid import Grid, Position
 
 Position = Tuple[int, int]
 
@@ -484,7 +484,7 @@ def _find_routes(grid: Grid, start: Position, vault: Position, exit_pos: Positio
     """Find up to 3 distinct S->V->E routes using cost-based diversification.
     Uses A* with increasing cost penalties for previously used tiles to find alternative routes.
     """
-    from pathing import astar
+    from ai.pathing import astar
     routes = []
     # Track how many times each tile has been used in previous routes
     tile_usage: Dict[Position, int] = {}
@@ -580,6 +580,111 @@ def _find_chokepoints(grid: Grid, route: List[Position]) -> List[Position]:
 
 
 # ============================================================
+# DEAD-END PRUNING
+# ============================================================
+
+def dead_end_ratio(grid: Grid) -> float:
+    """
+    Calculate the ratio of dead-end walkable tiles to total walkable tiles.
+
+    A dead-end is a walkable tile with exactly 1 walkable neighbor.
+
+    Returns:
+        Float between 0.0 and 1.0 representing the dead-end ratio.
+    """
+    walkable = []
+    dead_ends = 0
+
+    for y in range(grid.height):
+        for x in range(grid.width):
+            pos = (x, y)
+            if grid.is_walkable(pos):
+                walkable.append(pos)
+                neighbors = grid.neighbors(pos)
+                if len(neighbors) == 1:
+                    dead_ends += 1
+
+    if not walkable:
+        return 0.0
+    return dead_ends / len(walkable)
+
+
+def _get_protected_tiles(grid: Grid, routes: List[List[Position]], chokepoints: List[Position]) -> Set[Position]:
+    """Get set of tiles that should never be filled in (S, V, E, routes, chokepoints)."""
+    protected = set()
+
+    # Protect S, V, E
+    protected.add(grid.start)
+    protected.add(grid.vault)
+    protected.add(grid.exit)
+
+    # Protect all route tiles
+    for route in routes:
+        protected.update(route)
+
+    # Protect chokepoints
+    protected.update(chokepoints)
+
+    return protected
+
+
+def prune_dead_ends(grid: Grid, routes: List[List[Position]], chokepoints: List[Position], max_iterations: int = 10) -> Tuple[Grid, int]:
+    """
+    Remove dead-ends from the level by filling them with walls.
+
+    A dead-end is a walkable tile with exactly 1 walkable neighbor.
+    We iteratively fill dead-ends that are NOT protected (S, V, E, routes, chokepoints).
+
+    Args:
+        grid: The grid to prune
+        routes: List of routes to protect
+        chokepoints: List of chokepoint tiles to protect
+        max_iterations: Maximum pruning iterations (default 10)
+
+    Returns:
+        Tuple of (pruned_grid, num_removed)
+    """
+    protected = _get_protected_tiles(grid, routes, chokepoints)
+    removed = 0
+
+    # Create mutable copy of walls
+    walls = set(grid.walls)
+
+    for iteration in range(max_iterations):
+        dead_ends_found = []
+
+        # Find all dead-ends that are not protected
+        for y in range(grid.height):
+            for x in range(grid.width):
+                pos = (x, y)
+                if pos in walls or pos in protected:
+                    continue
+
+                # Check if it's a dead-end (exactly 1 walkable neighbor)
+                walkable_neighbors = 0
+                for nx, ny in grid.neighbors(pos):
+                    if (nx, ny) not in walls and 0 <= nx < grid.width and 0 <= ny < grid.height:
+                        walkable_neighbors += 1
+
+                if walkable_neighbors == 1:
+                    dead_ends_found.append(pos)
+
+        if not dead_ends_found:
+            break
+
+        # Fill all found dead-ends
+        for pos in dead_ends_found:
+            walls.add(pos)
+            removed += 1
+
+        # Update grid for next iteration
+        grid = Grid(grid.width, grid.height, walls, grid.start, grid.vault, grid.exit)
+        grid.routes = routes
+
+    return grid, removed
+
+
+# ============================================================
 # MAIN GENERATION FUNCTION
 # ============================================================
 
@@ -587,6 +692,7 @@ def generate_level(level_number: int, seed: int) -> Level:
     """
     Generate a level with the given level number and seed.
     Retries with seed+1 up to 50 times until validation passes.
+    Applies dead-end pruning to target <4% dead-end ratio.
     """
     archetype = get_archetype_for_level(level_number)
     width, height = get_map_size_for_level(level_number)
@@ -621,6 +727,21 @@ def generate_level(level_number: int, seed: int) -> Level:
             # Find chokepoints on shortest route
             shortest = min(routes, key=len)
             chokepoints = _find_chokepoints(grid, shortest)
+
+            # Apply dead-end pruning to target <4% dead-end ratio
+            grid, removed = prune_dead_ends(grid, routes, chokepoints, max_iterations=20)
+            grid.routes = routes  # Re-attach routes after pruning
+
+            # Verify pruning didn't break validation
+            if not _validate_level(grid, start, vault, exit_pos, routes):
+                # If pruning broke something, continue to next seed attempt
+                continue
+
+            # Verify dead-end ratio target
+            ratio = dead_end_ratio(grid)
+            if ratio > 0.04:  # 4% target
+                # If still too high, this attempt doesn't meet target - try next seed
+                continue
 
             return Level(
                 grid=grid,

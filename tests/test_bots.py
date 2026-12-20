@@ -2,7 +2,7 @@
 from __future__ import annotations
 import pytest
 from game.engine import Game
-from bots import (
+from sim.bots import (
     HabitBot, RotatingBot, RandomRouteBot, CounterBot, ExplorerBot,
     FixedRouteBot, SwitchingBot, RandomBot, AdaptiveBot
 )

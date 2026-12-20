@@ -4,10 +4,10 @@ from dataclasses import dataclass
 from typing import List, Tuple, Callable, Optional
 import random
 
-from grid import Grid, Position
+from game.grid import Grid, Position
 from game.levels import Level, generate_level, get_level_config, get_num_levels
 from game.enemy import Patroller, Flanker, EnemyState
-from learning import Tracker, ZoneModel
+from ai.learning import Tracker, ZoneModel
 from ai.costs import build_cost_map
 from game.constants import DECAY_INTERVAL
 from game.enemy_rng import enemy_rng
@@ -50,7 +50,7 @@ def build_patrol_routes(level: Level) -> List[List[Position]]:
             waypoints.append(level.exit)
 
         # Build connected route using A* between waypoints
-        from pathing import astar
+        from ai.pathing import astar
         full_route = []
         for i in range(len(waypoints)):
             start = waypoints[i]
@@ -131,7 +131,7 @@ def build_patrol_routes_legacy(grid: Grid) -> List[List[Position]]:
         waypoints = select_waypoints(candidates, 4)
         if waypoints:
             # Build connected route from waypoints using A*
-            from pathing import astar
+            from ai.pathing import astar
             full_route = []
             for j in range(len(waypoints)):
                 start = waypoints[j]

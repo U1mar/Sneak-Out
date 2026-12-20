@@ -6,9 +6,9 @@ from enum import Enum
 import random
 import math
 
-from grid import Grid, Position
-from pathing import astar, astar_result, distance_map
-from learning import Tracker, ZoneModel
+from game.grid import Grid, Position
+from ai.pathing import astar, astar_result, distance_map
+from ai.learning import Tracker, ZoneModel
 from ai.costs import build_cost_map, build_flank_targets, get_step_costs
 from game.constants import DEFAULT_SIGHT_RADIUS, REPLAN_INTERVAL, REACTION_DELAY
 

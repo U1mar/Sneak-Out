@@ -10,17 +10,17 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from grid import Grid
-from pathing import (astar, astar_result, bfs, dijkstra, distance_map, StepCostMap)
+from game.grid import Grid
+from ai.pathing import (astar, astar_result, bfs, dijkstra, distance_map, StepCostMap)
 from ai.costs import get_step_costs, build_cost_map
-from learning import Tracker
+from ai.learning import Tracker
 from game.engine import Game
 from game.enemy import Enemy, EnemyState, Flanker, Patroller
 from game.enemy_rng import enemy_rng
 from game.enemy_overlay import enemy_overlay_data
 from game.levels import generate_level
 from game.replay import ReplayPlayer, ReplayStore, RoundRecorder, RoundRecording
-from bots import FixedRouteBot
+from sim.bots import FixedRouteBot
 
 MIN_STEP = 0.1
 

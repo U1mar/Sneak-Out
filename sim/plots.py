@@ -13,10 +13,10 @@ import matplotlib
 matplotlib.use('Agg')  # non-interactive backend
 import matplotlib.pyplot as plt
 
-from grid import Grid, Position
+from game.grid import Grid, Position
 from game.engine import Game
 from sim.bots import fixed_route_bot
-from learning import Tracker
+from ai.learning import Tracker
 
 RESULTS_CSV = Path(__file__).parent.parent / "results" / "results.csv"
 OUTPUT_DIR = Path(__file__).parent.parent / "results"

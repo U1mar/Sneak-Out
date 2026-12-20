@@ -4,9 +4,9 @@ import pytest
 import random
 from typing import List, Tuple
 
-from grid import Grid, Position
+from game.grid import Grid, Position
 from game.engine import Game, RoundResult, Policy, find_spawn_position, _get_per_round_rng
-from learning import Tracker, ZoneModel
+from ai.learning import Tracker, ZoneModel
 from game.enemy import Patroller, Flanker
 
 

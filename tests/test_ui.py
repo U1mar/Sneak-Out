@@ -6,7 +6,7 @@ from typing import List
 
 import pytest
 
-from grid import Grid, Position
+from game.grid import Grid, Position
 from game.engine import Game
 from game.ui import (
     visible_width,
@@ -147,7 +147,7 @@ class TestRenderRows:
     def test_overlapping_enemies_and_player(self) -> None:
         """Put two enemies and player on same tile, assert row width still correct."""
         # Create a minimal game with a small grid
-        from grid import Grid
+        from game.grid import Grid
         walls = {(x, y) for x in range(10) for y in (0, 9)}
         walls.update({(x, y) for x in (0, 9) for y in range(10)})
         grid = Grid(10, 10, walls, (1, 1), (5, 5), (8, 8))

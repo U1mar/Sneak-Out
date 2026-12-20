@@ -3,9 +3,9 @@ from __future__ import annotations
 import pytest
 from typing import List, Tuple
 
-from grid import Grid, Position
-from pathing import astar
-from learning import Tracker, ZoneModel
+from game.grid import Grid, Position
+from ai.pathing import astar
+from ai.learning import Tracker, ZoneModel
 from game.enemy import Patroller, Flanker, EnemyState
 
 

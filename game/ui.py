@@ -4,9 +4,9 @@ import re
 from typing import List, Tuple, Optional, Dict, Any
 from dataclasses import dataclass
 
-from grid import Grid, Position
+from game.grid import Grid, Position
 from game.enemy import Enemy, EnemyState, Patroller, Flanker
-from learning import Tracker, ZoneModel
+from ai.learning import Tracker, ZoneModel
 from game.engine import Game
 
 

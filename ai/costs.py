@@ -1,11 +1,11 @@
 """Cost map building for adaptive enemies."""
 from __future__ import annotations
 from typing import Dict, Tuple, List, Optional
-from pathing import astar
-from grid import Grid, Position
-from learning import Tracker
+from ai.pathing import astar
+from game.grid import Grid, Position
+from ai.learning import Tracker
 from game.constants import MIN_STEP_COST
-from pathing import StepCostMap
+from ai.pathing import StepCostMap
 
 CostMap = Dict[Position, float]
 
