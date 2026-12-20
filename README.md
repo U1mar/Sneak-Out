@@ -58,11 +58,11 @@ The twist? **Enemy memory survives round resets.** Every tile you step on heats 
 | Pillar | What's Built |
 | :--- | :--- |
 | **🧠 Persistent Adaptive AI** | Decaying visit-count `Tracker` + Laplace-smoothed `ZoneModel` (first-order Markov chain) that persist across rounds while enemy spawns reset deterministically per round. |
-| **🧭 Hand-Written Pathfinding** | From-scratch **BFS**, **Dijkstra**, and **cost-weighted A\*** (`pathing.py`) with flattened `StepCostMap` caching, admissible scaled Manhattan heuristic ($h = \text{Manhattan} \times c_{\min}$), and single-pass `distance_map` BFS. |
+| **🧭 Hand-Written Pathfinding** | From-scratch **BFS**, **Dijkstra**, and **cost-weighted A\*** (`ai/pathing.py`) with flattened `StepCostMap` caching, admissible scaled Manhattan heuristic ($h = \text{Manhattan} \times c_{\min}$), and single-pass `distance_map` BFS. |
 | **👁️ Tactical Enemy State Machine** | Two distinct archetypes (**Patroller** & **Flanker**) operating across `PATROL`, `FLANK`, and `CHASE` states with **Bresenham Line-of-Sight** wall occlusion, reaction delay, and periodic chase replanning. |
 | **🗺️ 4 Procedural Dungeon Archetypes** | Seeded generators (*Rooms & Corridors*, *Cellular Cave*, *Loop Maze*, *Three-Lane*) that validate $\ge 3$ distinct `S → V → E` routes ($<40\%$ overlap), identify chokepoints, and prune dead-ends below $4\%$. |
 | **🎨 Rich Pygame GUI + Terminal Mode** | Dungeon Crawl pixel-art sprites, glowing objectives, dark vignette, live **Heatmap (`H`)**, **Enemy A\* Paths (`E`)**, **Vision Cones (`V`)**, **Replay Scrubber (`P`)**, **Live Bot Demo Mode**, and looping `.ogg` background audio. |
-| **📊 Scientific Evaluation Harness** | 9 automated player bots, multi-seed batch runner (`run_batch.py`), statistical 95% CI plots, and a dedicated pathfinding benchmark suite (`benchmark_pathfinding.py`). |
+| **📊 Scientific Evaluation Harness** | 9 automated player bots (`sim/bots.py`), multi-seed batch runner (`sim/run_batch.py`), statistical 95% CI plots, and a dedicated pathfinding benchmark suite (`sim/benchmark_pathfinding.py`). |
 
 ---
 
@@ -102,12 +102,20 @@ The twist? **Enemy memory survives round resets.** Every tile you step on heats 
 </table>
 
 <details>
-<summary><b>🎬 View Interactive Replay Timeline Screenshot</b></summary>
+<summary><b>🎬 View Start Menu &amp; Interactive Replay Screenshots</b></summary>
 <br>
-<div align="center">
-  <img src="docs/screens/replay.png" alt="Replay Overlay with Timeline Scrubber" width="90%">
-  <br><sub><b>Replay Scrubber (`P`)</b> — Step frame-by-frame (`←`/`→`), jump (`Home`/`End`), or play/pause recorded rounds with ghost player &amp; enemy state markers (`P`/`C`/`F`) and capture tick highlights.</sub>
-</div>
+<table>
+  <tr>
+    <td align="center" width="42%">
+      <img src="docs/screens/start_menu.png" alt="Pygame Start Menu" width="100%">
+      <br><sub><b>Start Menu</b> — Pick any of the 4 archetypes, switch between Human / Fixed / Rotating Bot modes, set demo rounds, and toggle audio.</sub>
+    </td>
+    <td align="center" width="58%">
+      <img src="docs/screens/replay.png" alt="Replay Overlay with Timeline Scrubber" width="100%">
+      <br><sub><b>Replay Scrubber (`P`)</b> — Step frame-by-frame (`←`/`→`), jump (`Home`/`End`), or play/pause recorded rounds with ghost player &amp; guard state markers (`P`/`C`/`F`).</sub>
+    </td>
+  </tr>
+</table>
 </details>
 
 ---
@@ -147,12 +155,12 @@ stateDiagram-v2
 <details>
 <summary><b>🔬 Deep Dive: Learning Equations, Cost Maps &amp; Pathfinding Optimizations</b></summary>
 
-1. **Decaying Visit Tracker (`learning.py`)**
+1. **Decaying Visit Tracker (`ai/learning.py`)**
    - Every turn, `Tracker.record(pos)` increments the visit count for the player's tile and bumps `tracker.version` for zero-stale caching.
    - Every `decay_interval` turns (4–5 turns depending on level), all visit counts multiply by `decay_rate` (0.90–0.95), pruning values $\le 0.01$ so stale habits naturally fade.
    - Normalizes into a probability distribution $p(x, y) = \frac{c(x, y)}{\sum c}$.
 
-2. **First-Order Markov Zone Model (`learning.py`)**
+2. **First-Order Markov Zone Model (`ai/learning.py`)**
    - Maps every walkable tile to its closest validated route zone (`route_0`, `route_1`, `route_2` or legacy `west`/`middle`/`east`).
    - Records transitions $z_t \to z_{t+1}$ and computes smoothed next-zone probabilities with Laplace smoothing ($\alpha = 1.0$):
      $$P(z_{\text{next}} \mid z_{\text{curr}}) = \frac{\text{count}(z_{\text{curr}} \to z_{\text{next}}) + 1}{\sum_{z'} \text{count}(z_{\text{curr}} \to z') + |Z|}$$
@@ -163,7 +171,7 @@ stateDiagram-v2
    - Higher player visit frequency produces cheaper traversal cost ($1.0 + \Delta c \in [0.1, 1.0]$), naturally pulling A\* routes through high-traffic corridors.
    - `get_step_costs()` caches one flattened `StepCostMap` per `(grid, tracker.version, alpha)` and shares it across all enemies on that turn.
 
-4. **Admissible Cost-Weighted A\* (`pathing.py`)**
+4. **Admissible Cost-Weighted A\* (`ai/pathing.py`)**
    - Because learned discounts lower tile step costs below $1.0$, raw Manhattan distance would overestimate remaining cost and break optimality.
    - Our A\* scales the heuristic by the minimum tile step cost on the board:
      $$h(n, g) = \text{Manhattan}(n, g) \times c_{\min,\text{board}}$$
@@ -297,7 +305,7 @@ python main.py
 
 ## 🤖 Evaluation Bots & Batch Experiments
 
-The simulation harness (`bots.py` + `run_batch.py`) evaluates adaptive enemy learning against **9 distinct automated player policies** across all 4 procedural archetypes:
+The simulation harness (`sim/bots.py` + `sim/run_batch.py`) evaluates adaptive enemy learning against **9 distinct automated player policies** across all 4 procedural archetypes:
 
 <details>
 <summary><b>📋 View All 9 Automated Player Bots</b></summary>
@@ -324,11 +332,11 @@ The simulation harness (`bots.py` + `run_batch.py`) evaluates adaptive enemy lea
 
 ```bash
 # Run full batch evaluation (generates results/results.csv + plots)
-python run_batch.py --seeds 3 --rounds 20
+python sim/run_batch.py --seeds 3 --rounds 30
 
 # Benchmark hand-written BFS vs. Dijkstra vs. A* (map sizes & real game levels)
-python benchmark_pathfinding.py
-python benchmark_pathfinding.py --levels
+python sim/benchmark_pathfinding.py
+python sim/benchmark_pathfinding.py --levels
 
 # Run the complete unit test suite (272 tests)
 python -m pytest tests/ -v
@@ -336,40 +344,46 @@ python -m pytest tests/ -v
 
 ### Visual Evaluation Results
 
-Latest batch run across **4 archetypes × 9 bots × 3 seeds × 20 rounds = 2,160 simulated rounds** (`results/results.csv`):
+Latest batch run across **4 archetypes × 9 bots × 3 seeds × 30 rounds = 3,240 simulated rounds** (`results/results.csv`):
 
 <table>
   <tr>
     <td align="center" width="50%">
       <img src="results/capture_rate.png" alt="Capture Rate by Archetype and Bot" width="100%">
-      <br><sub><b>Capture Rate with 95% CI</b> — Per-round capture curves faceted across all 4 dungeon archetypes and 9 bot policies.</sub>
+      <br><sub><b>Capture Rate with 95% CI</b> — Per-round capture curves over 30 rounds faceted across all 4 dungeon archetypes and 9 bot policies.</sub>
     </td>
     <td align="center" width="50%">
       <img src="results/prediction_accuracy.png" alt="Markov Route Prediction Accuracy" width="100%">
-      <br><sub><b>Markov Route Prediction Accuracy</b> — Online next-zone prediction accuracy of the `ZoneModel` over 20 rounds.</sub>
+      <br><sub><b>Markov Route Prediction Accuracy</b> — Online next-zone prediction accuracy of the `ZoneModel` over 30 rounds.</sub>
     </td>
   </tr>
   <tr>
     <td align="center" width="50%">
-      <img src="results/pathfinding_comparison.png" alt="BFS vs Dijkstra vs A* Nodes Explored" width="100%">
-      <br><sub><b>Pathfinding Scaling Comparison</b> — Hand-written BFS, Dijkstra, and A\* node expansion benchmark across grid sizes.</sub>
+      <img src="results/pathfinding_comparison.png" alt="BFS vs Dijkstra vs A* Nodes Explored and Runtime" width="100%">
+      <br><sub><b>Pathfinding Scaling Comparison</b> — Hand-written BFS, Dijkstra, and A\* nodes explored &amp; runtime (ms) across all 4 game levels.</sub>
     </td>
     <td align="center" width="50%">
       <img src="results/tracker_heatmap.png" alt="Tracker Visit Probability Heatmap" width="100%">
-      <br><sub><b>Learned Tracker Heatmap</b> — Spatial visit-probability concentration after 30 rounds of habitual bot traversal.</sub>
+      <br><sub><b>Learned Tracker Heatmap</b> — Spatial visit-probability concentration after 30 rounds of habitual bot traversal on Level 1.</sub>
     </td>
   </tr>
 </table>
 
 <details>
-<summary><b>📈 Batch Summary Table (2,160 Rounds in <code>results/results.csv</code>)</b></summary>
+<summary><b>📈 Batch Summary Table (3,240 Rounds in <code>results/results.csv</code>) &amp; Route Usage Plot</b></summary>
 
 | Level Archetype | Total Rounds | Captured | Escaped | Timeout |
 | :--- | :---: | :---: | :---: | :---: |
-| `rooms_and_corridors` *(Level 1)* | 540 | 397 | 121 | 22 |
-| `cave` *(Level 2)* | 540 | 540 | 0 | 0 |
-| `loop_maze` *(Level 3)* | 540 | 538 | 0 | 2 |
-| `three_lane` *(Level 4)* | 540 | 535 | 3 | 2 |
+| `rooms_and_corridors` *(Level 1)* | 810 | 619 | 162 | 29 |
+| `cave` *(Level 2)* | 810 | 800 | 10 | 0 |
+| `loop_maze` *(Level 3)* | 810 | 801 | 0 | 9 |
+| `three_lane` *(Level 4)* | 810 | 802 | 5 | 3 |
+
+<br>
+<div align="center">
+  <img src="results/route_usage.png" alt="Bot Route Usage Distribution Across Archetypes" width="95%">
+  <br><sub><b>Route Usage Distribution</b> — Per-round route proportions across all 4 archetypes for the 5 route-based bots (<code>HabitBot</code>, <code>RotatingBot</code>, <code>RandomRouteBot</code>, <code>CounterBot</code>, <code>ExplorerBot</code>).</sub>
+</div>
 
 </details>
 
@@ -380,17 +394,15 @@ Latest batch run across **4 archetypes × 9 bots × 3 seeds × 20 rounds = 2,160
 ```text
 Adaptive_Enemies/
 ├── main.py                      # Entry point (CLI flags, Terminal mode, Pygame GUI launcher)
-├── grid.py                      # 2D Grid graph, route-based zone_of(), BFS path_distance
-├── pathing.py                   # Hand-written BFS, Dijkstra, A*, StepCostMap, distance_map
-├── learning.py                  # Decaying visit Tracker & Laplace-smoothed Markov ZoneModel
-├── bots.py                      # 9 automated player bot policies (Fixed, Habit, Rotating, Counter, ...)
-├── run_batch.py                 # Multi-seed batch evaluation & statistical plotting harness
-├── benchmark_pathfinding.py     # BFS vs. Dijkstra vs. A* nodes-explored & runtime benchmark
+├── README.md                    # Project overview & documentation
 │
 ├── ai/
+│   ├── pathing.py               # Hand-written BFS, Dijkstra, A*, StepCostMap, distance_map
+│   ├── learning.py              # Decaying visit Tracker & Laplace-smoothed Markov ZoneModel
 │   └── costs.py                 # Adaptive cost maps, cached get_step_costs(), flank target scoring
 │
 ├── game/
+│   ├── grid.py                  # 2D Grid graph, route-based zone_of(), BFS path_distance
 │   ├── constants.py             # Tunable constants (MIN_STEP_COST, SIGHT_RADIUS, REPLAN_INTERVAL)
 │   ├── levels.py                # 4 procedural generators, route validation, dead-end pruning
 │   ├── engine.py                # Game loop, symmetric capture, spawn placement, learning persistence
@@ -399,18 +411,26 @@ Adaptive_Enemies/
 │   ├── replay.py                # RoundRecorder, ReplayStore, ReplayPlayer frame capture
 │   └── ui.py                    # ANSI terminal renderer & aligned level selection table
 │
-├── gui.py                       # Pygame main loop, Start Menu, lighting/vignette, plugin orchestrator
-├── gui_constants.py             # Palette, heatmap color ramp, layout, audio & demo settings
-├── gui_tiles.py                 # Dynamic tile sizing & deterministic Dungeon Crawl sprite loader
-├── gui_panel.py                 # Right-hand HUD (turn counter, mini-heatmap, Markov bars, enemies)
-├── gui_heatmap.py               # Translucent probability heatmap renderer + legend
-├── gui_enemy_overlay.py         # Vision cones & planned A* path overlays
-├── gui_replay.py                # Ghost-entity replay overlay & interactive timeline scrubber
-├── gui_demo.py                  # BotDriver & Demo Summary analytics card
-├── gui_audio.py                 # Looping OGG music player with fade-out & silent fallback
+├── gui/
+│   ├── app.py                   # Pygame main loop, Start Menu, lighting/vignette, plugin orchestrator
+│   ├── constants.py             # Palette, heatmap color ramp, layout, audio & demo settings
+│   ├── tiles.py                 # Dynamic tile sizing & deterministic Dungeon Crawl sprite loader
+│   ├── panel.py                 # Right-hand HUD (turn counter, mini-heatmap, Markov bars, enemies)
+│   ├── heatmap.py               # Translucent probability heatmap renderer + legend
+│   ├── enemy_overlay.py         # Vision cones & planned A* path overlays
+│   ├── replay.py                # Ghost-entity replay overlay & interactive timeline scrubber
+│   ├── demo.py                  # BotDriver & Demo Summary analytics card
+│   └── audio.py                 # Looping OGG music player with fade-out & silent fallback
 │
+├── sim/
+│   ├── bots.py                  # 9 automated player bot policies (Fixed, Habit, Rotating, Counter, ...)
+│   ├── run_batch.py             # Multi-seed batch evaluation & statistical plotting harness
+│   ├── benchmark_pathfinding.py # BFS vs. Dijkstra vs. A* nodes-explored & runtime benchmark
+│   └── plots.py                 # Standalone analytics plot generator
+│
+├── scripts/                     # Developer debug, screenshot & preview utilities
 ├── assets/                      # Optional CC0 Dungeon Crawl tileset + dungeon_theme.ogg
-├── docs/screens/                # Gameplay, level archetype, demo & replay screenshots
+├── docs/                        # Report notes, improvement logs & gameplay screenshots (docs/screens/)
 ├── results/                     # Batch CSV metrics & generated evaluation plots
 └── tests/                       # 272 unit & visual tests (bots, enemy, engine, GUI, audio, demo, pathing)
 ```
@@ -420,14 +440,14 @@ Adaptive_Enemies/
 
 | Game System | Data Structure / Algorithm | Implementation |
 | :--- | :--- | :--- |
-| Dungeon Map | 2D Grid Graph + Wall Hash Set | `grid.py` |
-| Unweighted Distances | Single-Source Breadth-First Search (`deque`) | `pathing.distance_map()` |
-| Weighted Shortest Paths | Dijkstra &amp; Cost-Scaled A\* (`heapq` binary heap) | `pathing.py` |
-| Step-Cost Lookup | Flattened 1D `bytearray` + `list[float]` cache | `pathing.StepCostMap`, `ai/costs.py` |
+| Dungeon Map | 2D Grid Graph + Wall Hash Set | `game/grid.py` |
+| Unweighted Distances | Single-Source Breadth-First Search (`deque`) | `ai/pathing.py` (`distance_map`) |
+| Weighted Shortest Paths | Dijkstra &amp; Cost-Scaled A\* (`heapq` binary heap) | `ai/pathing.py` |
+| Step-Cost Lookup | Flattened 1D `bytearray` + `list[float]` cache | `ai/pathing.py` (`StepCostMap`), `ai/costs.py` |
 | Maze Generation | Randomized Kruskal's Algorithm (Union-Find w/ path compression) | `game/levels.py` |
 | Cave Generation | 5-Iteration Cellular Automata + BFS Connected Components | `game/levels.py` |
-| Visit Memory | Decaying Hash Map (`dict`) + Bounded `deque` History | `learning.Tracker` |
-| Route Prediction | First-Order Markov Chain Transition Matrix + Laplace Smoothing | `learning.ZoneModel` |
+| Visit Memory | Decaying Hash Map (`dict`) + Bounded `deque` History | `ai/learning.py` (`Tracker`) |
+| Route Prediction | First-Order Markov Chain Transition Matrix + Laplace Smoothing | `ai/learning.py` (`ZoneModel`) |
 | Guard Vision | Bresenham's Line Algorithm (grid raycasting) | `game/enemy.py` |
 
 </details>
