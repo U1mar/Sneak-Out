@@ -34,6 +34,8 @@ build/
 # Results / Output files (generated plots, CSV data, etc.)
 results/
 *.png
+!docs/screens/
+!docs/screens/*.png
 *.csv
 
 # Logs
