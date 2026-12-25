@@ -1,10 +1,10 @@
 <div align="center">
 
-# ⚔️ Adaptive Enemies
+# 🔺 SNEAKOUT · Adaptive Enemies
 
 ### *The route you repeat becomes the route they guard.*
 
-A turn-based stealth dungeon roguelike where enemies **observe your movement habits**, **model your corridor transitions with Markov chains**, and **reweight A\* pathfinding costs in real time** to intercept you across rounds.
+A turn-based tactical stealth roguelike where adaptive enemies **observe your movement habits**, **model your corridor transitions with Markov chains**, and **reweight A\* pathfinding costs in real time** to intercept you across rounds—now playable in **3D Isometric Web**, **Tactical Pygame GUI**, or **ANSI Terminal**.
 
 <p>
   <a href="https://github.com/U1mar/Adaptive_Enemies"><img src="https://img.shields.io/badge/GitHub-U1mar%2FAdaptive__Enemies-181717?style=for-the-badge&logo=github&logoColor=white" alt="GitHub Repository"></a>
@@ -17,9 +17,12 @@ A turn-based stealth dungeon roguelike where enemies **observe your movement hab
 </p>
 
 <p>
-  <a href="#-gameplay-gallery">Gameplay Gallery</a> •
-  <a href="#-how-the-adaptive-ai-works">How It Learns</a> •
-  <a href="#-procedural-levels--difficulty-scaling">Levels</a> •
+  <a href="#-three-ways-to-play">Play Modes</a> •
+  <a href="#-3d-isometric-web-app">3D Web App</a> •
+  <a href="#-tactical-pygame-gui">Pygame GUI</a> •
+  <a href="#-gameplay-gallery">Gallery</a> •
+  <a href="#-how-the-adaptive-ai-works">Adaptive AI</a> •
+  <a href="#-procedural-levels--difficulty-scaling">Sectors</a> •
   <a href="#-controls--overlays">Controls</a> •
   <a href="#-quick-start">Quick Start</a> •
   <a href="#-benchmarks--evaluation">Benchmarks</a> •
@@ -53,16 +56,61 @@ The twist? **Enemy memory survives round resets.** Every tile you step on heats 
 
 ---
 
+## 🕹️ Three Ways to Play
+
+| Interface | Launch Command | Best For | Key Highlights |
+| :--- | :--- | :--- | :--- |
+| **🧊 3D Isometric Web App** | `python web_server.py --port 8000` | Best visual experience & mouse control | Depth-sorted 3D server racks, pulsing crimson vision cones, floating key & extraction portal, drag/zoom camera, live 2D mini-map, zero extra installs. |
+| **🎮 Tactical Pygame GUI** | `python main.py --gui` | Full desktop app + Bot Demo & Replay | SNEAKOUT dark palette, beveled walls, procedural SFX + `.ogg` soundtrack, Replay Scrubber (`P`), Bot Demo Mode (`--demo`), Field Guide & Settings modals. |
+| **⌨️ ANSI Terminal Mode** | `python main.py` | Lightweight CLI play & debugging | Single-keypress WASD movement, live ASCII/ANSI map, side HUD, and heatmaps straight in your terminal. |
+
+---
+
+## 🧊 3D Isometric Web App
+
+Powered by **`web_server.py`** (Python stdlib HTTP server — **no npm, no bundler, no external dependencies**) and **`web/index.html`**, the localhost web app connects directly to the real Python `Game` engine while rendering every sector as a live **3D isometric tactical diorama**:
+
+- **Live 3D Facility Diorama:** Depth-sorted isometric server-rack walls with beveled top faces, shaded side panels, vents, and LED strips across all 4 procedural sectors (**01 BLACKOUT**, **02 HOLLOW**, **03 LABYRINTH**, **04 TRIAD**).
+- **Animated Start Menu:** SNEAKOUT tactical layout (`OPERATIONS | FIELD GUIDE | SETTINGS | SYSTEM ONLINE`), sector selector chips with live dimensions, and an animated `CAM / LIVE` 3D facility preview.
+- **High-Visibility Objectives & Threat Telemetry:** Floating bobbing **3D Vault Key**, standing mint **Extraction Doorway** (brightens once you grab the key), pulsing crimson **DDA-raycast guard vision cones**, live `DETECTION` threat meter, and alert `!` markers during chases.
+- **Interactive Camera & Input:** Move with **WASD / Arrows** or **click adjacent tiles directly on the 3D floor**. Drag to pan, scroll wheel to zoom, press `C` to re-center, and track the floor with the bottom-right **2D radar mini-map**.
+- **Built-In Web Audio Synth:** Atmospheric stealth bass pulse background music and crisp synthesized SFX (footsteps, key chime, caught alert, extraction chord), all toggleable in **Settings**.
+- **Persistent Learning Modals:** `SIGNAL LOST` / `EXTRACTED` overlays keep all learned AI memory when advancing to the next round.
+
+<details>
+<summary><b>🔌 Localhost REST API Endpoints (<code>web_server.py</code>)</b></summary>
+
+| Method & Route | Purpose |
+| :--- | :--- |
+| `GET /api/levels` | Returns all 4 sectors with sector code, title, archetype, subtitle, and grid dimensions. |
+| `GET /api/state` | Returns serialized live `Game` state (walls, objectives, player, enemies, vision cones, path previews, normalized heatmap). |
+| `POST /api/new` | Starts a fresh `Game(level, seed)` session (`{ "level": 1..4, "seed": optional }`). |
+| `POST /api/move` | Steps the real engine by `{ "dx": -1..1, "dy": -1..1 }`, returning updated positions, key pickup, and capture/escape flags. |
+| `POST /api/next_round` | Calls `game.reset_enemies()` to start the next round while **preserving** the learned `Tracker` and `ZoneModel`. |
+
+</details>
+
+---
+
+## 🎮 Tactical Pygame GUI
+
+The desktop Pygame interface (`gui/`) has been redesigned around the **SNEAKOUT** tactical stealth aesthetic while keeping every existing plugin, test hook, and CLI flag intact:
+
+- **Unified Dark Palette (`gui/constants.py`):** Deep charcoal void (`#0B0E11`), slate surfaces (`#101418`), electric lime (`#D8F52B`), extraction mint (`#2AF598`), alert crimson (`#F2385A`), and flank amber (`#FFB454`).
+- **Tactical Theme & Procedural Audio (`gui/theme.py`):** Top navigation bar, 3 bottom info cards, procedural **SoundFX** engine (in-memory WAV synthesis for footsteps, key chime, alert, extraction chord, UI click), looping `assets/audio/dungeon_theme.ogg` soundtrack, glowing vector **vault key** & **extraction door**, animated isometric preview, and **2D radar mini-map**.
+- **Interactive Mission Sidebar & Modals (`gui/app.py`):** Live objective checklist, `DETECTION` meter, guard roster, clickable `VISION` / `MAP` / `PATHS` pills, clickable D-pad (`< ^ v >` + `WAIT`), **Field Guide** (`F1`), **Settings** (`O`), and **Round End** (`SIGNAL LOST` / `EXTRACTED`) modals.
+
+---
+
 ## ✨ Key Highlights
 
 | Pillar | What's Built |
 | :--- | :--- |
 | **🧠 Persistent Adaptive AI** | Decaying visit-count `Tracker` + Laplace-smoothed `ZoneModel` (first-order Markov chain) that persist across rounds while enemy spawns reset deterministically per round. |
-| **🧭 Hand-Written Pathfinding** | From-scratch **BFS**, **Dijkstra**, and **cost-weighted A\*** (`pathing.py`) with flattened `StepCostMap` caching, admissible scaled Manhattan heuristic ($h = \text{Manhattan} \times c_{\min}$), and single-pass `distance_map` BFS. |
+| **🧭 Hand-Written Pathfinding** | From-scratch **BFS**, **Dijkstra**, and **cost-weighted A\*** (`ai/pathing.py`) with flattened `StepCostMap` caching, admissible scaled Manhattan heuristic ($h = \text{Manhattan} \times c_{\min}$), and single-pass `distance_map` BFS. |
 | **👁️ Tactical Enemy State Machine** | Two distinct archetypes (**Patroller** & **Flanker**) operating across `PATROL`, `FLANK`, and `CHASE` states with **Bresenham Line-of-Sight** wall occlusion, reaction delay, and periodic chase replanning. |
-| **🗺️ 4 Procedural Dungeon Archetypes** | Seeded generators (*Rooms & Corridors*, *Cellular Cave*, *Loop Maze*, *Three-Lane*) that validate $\ge 3$ distinct `S → V → E` routes ($<40\%$ overlap), identify chokepoints, and prune dead-ends below $4\%$. |
-| **🎨 Rich Pygame GUI + Terminal Mode** | Dungeon Crawl pixel-art sprites, glowing objectives, dark vignette, live **Heatmap (`H`)**, **Enemy A\* Paths (`E`)**, **Vision Cones (`V`)**, **Replay Scrubber (`P`)**, **Live Bot Demo Mode**, and looping `.ogg` background audio. |
-| **📊 Scientific Evaluation Harness** | 9 automated player bots, multi-seed batch runner (`run_batch.py`), statistical 95% CI plots, and a dedicated pathfinding benchmark suite (`benchmark_pathfinding.py`). |
+| **🗺️ 4 Procedural Sector Archetypes** | Seeded generators (*BLACKOUT* Rooms & Corridors, *HOLLOW* Cellular Cave, *LABYRINTH* Loop Maze, *TRIAD* Three-Lane) validating $\ge 3$ distinct `S → V → E` routes ($<40\%$ overlap), chokepoints, and dead-ends below $4\%$. |
+| **📊 Scientific Evaluation Harness** | 9 automated player bots (`sim/bots.py`), multi-seed batch runner (`sim/run_batch.py`), statistical 95% CI plots, and a dedicated pathfinding benchmark suite (`sim/benchmark_pathfinding.py`). |
 
 ---
 
@@ -214,11 +262,14 @@ Each level is generated procedurally from a seed, validated for **3 distinct `S 
 
 | Context | Key(s) | Action |
 | :--- | :--- | :--- |
-| **Start Menu** | `↑` / `↓` or `W` / `S` | Navigate levels, play mode, and demo rounds |
+| **3D Web Camera** | `Drag` / `Scroll` / `C` | Pan, zoom (`0.55× – 2.0×`), and re-center camera on operative |
+| | `Click adjacent tile` | Move directly on the 3D isometric floor |
+| **Start Menu** | `↑` / `↓` or `W` / `S` | Navigate sectors, play mode, and demo rounds |
 | | `←` / `→` or `A` / `D` / `Tab` | Switch play mode or adjust demo rounds (`5–50`) |
-| | `Enter` | Launch selected level & mode |
+| | `Enter` | Launch selected sector & mode |
 | **Human Gameplay** | `W` `A` `S` `D` or Arrow Keys | Move 1 tile (cardinal directions) |
 | | `Space` | Wait 1 turn in place |
+| | `F1` / `O` *(Pygame)* | Open **Field Guide** / **Settings** modal |
 | | `R` | Restart round (keeps learned AI memory!) |
 | | `Enter` *(round end)* | Start next round (learning persists) |
 | | `M` *(round end)* | Return to Start Menu |
@@ -263,17 +314,20 @@ pip install pygame numpy matplotlib scipy networkx rich readchar pytest
 ### 2. Launch the Game
 
 ```bash
-# Launch the full Pygame GUI (Start Menu, sprites, overlays, music, bot demo)
+# 🧊 Launch the 3D Isometric Web App on localhost (no extra installs needed)!
+python web_server.py --port 8000
+
+# 🎮 Launch the redesigned Tactical Pygame GUI (Start Menu, maps, SFX, music, bot demo)
 python main.py --gui
 
-# Launch directly into a specific level and deterministic seed
+# Launch directly into a specific sector and deterministic seed
 python main.py --gui --level 3 --seed 42
 
 # Watch the AI adapt live in Bot Demo Mode (FixedRouteBot or RotatingBot)
 python main.py --gui --demo fixed --level 1 --rounds 15 --speed 8
 python main.py --gui --demo rotating --level 4 --rounds 15 --speed 10
 
-# Launch Terminal / CLI mode (ANSI map + side HUD)
+# ⌨️ Launch Terminal / CLI mode (ANSI map + side HUD)
 python main.py
 ```
 
@@ -379,40 +433,50 @@ Latest batch run across **4 archetypes × 9 bots × 3 seeds × 20 rounds = 2,160
 
 ```text
 Adaptive_Enemies/
-├── main.py                      # Entry point (CLI flags, Terminal mode, Pygame GUI launcher)
-├── grid.py                      # 2D Grid graph, route-based zone_of(), BFS path_distance
-├── pathing.py                   # Hand-written BFS, Dijkstra, A*, StepCostMap, distance_map
-├── learning.py                  # Decaying visit Tracker & Laplace-smoothed Markov ZoneModel
-├── bots.py                      # 9 automated player bot policies (Fixed, Habit, Rotating, Counter, ...)
-├── run_batch.py                 # Multi-seed batch evaluation & statistical plotting harness
-├── benchmark_pathfinding.py     # BFS vs. Dijkstra vs. A* nodes-explored & runtime benchmark
+├── main.py                        # Entry point (CLI flags, Terminal mode, Pygame GUI launcher)
+├── web_server.py                  # Localhost HTTP backend + REST API for the 3D Web App
 │
-├── ai/
-│   └── costs.py                 # Adaptive cost maps, cached get_step_costs(), flank target scoring
+├── web/
+│   └── index.html                 # Self-contained 3D isometric SNEAKOUT web client + Web Audio synth
 │
-├── game/
-│   ├── constants.py             # Tunable constants (MIN_STEP_COST, SIGHT_RADIUS, REPLAN_INTERVAL)
-│   ├── levels.py                # 4 procedural generators, route validation, dead-end pruning
-│   ├── engine.py                # Game loop, symmetric capture, spawn placement, learning persistence
-│   ├── enemy.py                 # Patroller & Flanker FSMs + Bresenham line-of-sight
-│   ├── enemy_rng.py             # Deterministic per-enemy isolated RNG streams
-│   ├── replay.py                # RoundRecorder, ReplayStore, ReplayPlayer frame capture
-│   └── ui.py                    # ANSI terminal renderer & aligned level selection table
+├── gui/                           # Tactical Pygame GUI package
+│   ├── app.py                     # Main loop, SNEAKOUT menu, mission sidebar, modals, input
+│   ├── theme.py                   # Fonts, procedural SFX, isometric preview, key/exit icons, mini-map
+│   ├── constants.py               # Tactical dark palette, sector metadata, layout & audio settings
+│   ├── tiles.py                   # Dynamic tile sizing & deterministic Dungeon Crawl sprite loader
+│   ├── panel.py                   # Side HUD plugin renderer
+│   ├── heatmap.py                 # Translucent probability heatmap renderer + legend
+│   ├── enemy_overlay.py           # Vision cones & planned A* path overlays
+│   ├── replay.py                  # Ghost-entity replay overlay & timeline scrubber
+│   ├── demo.py                    # BotDriver & Demo Summary analytics card
+│   └── audio.py                   # Looping OGG music player with fade-out & silent fallback
 │
-├── gui.py                       # Pygame main loop, Start Menu, lighting/vignette, plugin orchestrator
-├── gui_constants.py             # Palette, heatmap color ramp, layout, audio & demo settings
-├── gui_tiles.py                 # Dynamic tile sizing & deterministic Dungeon Crawl sprite loader
-├── gui_panel.py                 # Right-hand HUD (turn counter, mini-heatmap, Markov bars, enemies)
-├── gui_heatmap.py               # Translucent probability heatmap renderer + legend
-├── gui_enemy_overlay.py         # Vision cones & planned A* path overlays
-├── gui_replay.py                # Ghost-entity replay overlay & interactive timeline scrubber
-├── gui_demo.py                  # BotDriver & Demo Summary analytics card
-├── gui_audio.py                 # Looping OGG music player with fade-out & silent fallback
+├── game/                          # Core game engine & level generation
+│   ├── engine.py                  # Game loop, symmetric capture, spawn placement, learning persistence
+│   ├── grid.py                    # 2D Grid graph, route-based zone_of(), BFS path_distance
+│   ├── levels.py                  # 4 procedural generators, route validation, dead-end pruning
+│   ├── enemy.py                   # Patroller & Flanker FSMs + Bresenham line-of-sight
+│   ├── enemy_rng.py               # Deterministic per-enemy isolated RNG streams
+│   ├── constants.py               # Tunable constants (MIN_STEP_COST, SIGHT_RADIUS, REPLAN_INTERVAL)
+│   ├── replay.py                  # RoundRecorder, ReplayStore, ReplayPlayer frame capture
+│   └── ui.py                      # ANSI terminal renderer & aligned level selection table
 │
-├── assets/                      # Optional CC0 Dungeon Crawl tileset + dungeon_theme.ogg
-├── docs/screens/                # Gameplay, level archetype, demo & replay screenshots
-├── results/                     # Batch CSV metrics & generated evaluation plots
-└── tests/                       # 272 unit & visual tests (bots, enemy, engine, GUI, audio, demo, pathing)
+├── ai/                            # Learning & pathfinding algorithms
+│   ├── pathing.py                 # Hand-written BFS, Dijkstra, A*, StepCostMap, distance_map
+│   ├── learning.py                # Decaying visit Tracker & Laplace-smoothed Markov ZoneModel
+│   └── costs.py                   # Adaptive cost maps, cached get_step_costs(), flank target scoring
+│
+├── sim/                           # Evaluation & benchmarking harness
+│   ├── bots.py                    # 9 automated player bot policies
+│   ├── run_batch.py               # Multi-seed batch evaluation & plotting harness
+│   ├── plots.py                   # Statistical 95% CI plotting
+│   └── benchmark_pathfinding.py   # BFS vs. Dijkstra vs. A* nodes-explored & runtime benchmark
+│
+├── scripts/                       # Dev helpers (screenshot captures, level writers, previews)
+├── assets/                        # Optional CC0 Dungeon Crawl tileset + dungeon_theme.ogg
+├── docs/screens/                  # Gameplay, level archetype, demo & replay screenshots
+├── results/                       # Batch CSV metrics & generated evaluation plots
+└── tests/                         # 272 unit & visual tests (bots, enemy, engine, GUI, audio, demo)
 ```
 
 <details>

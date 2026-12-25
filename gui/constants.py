@@ -4,30 +4,60 @@
 # DISPLAY CONSTANTS
 # ============================================================
 
-# Default tile size (Dungeon Crawl tiles are 32x32).
-# Actual tile size is computed dynamically in gui.py via compute_tile_size()
-# based on display size, level dimensions, panel width, and timeline height.
-# Min 20, max 32.
+# Default tile size (computed dynamically via compute_tile_size()).
 TILE = 32
-PANEL_W = 300  # Wider panel for the new layout
-TIMELINE_H = 44  # Height of replay timeline bar at bottom
+PANEL_W = 288   # Left tactical mission sidebar width
+TIMELINE_H = 44  # Height of replay timeline / status bar
+
+# New tactical chrome dimensions
+NAV_BAR_H = 50
+BOTTOM_CARDS_H = 72
+MINIMAP_W = 168
+MINIMAP_H = 112
 
 # ============================================================
-# COLOURS (R, G, B) - Dark moody pixel-art dungeon palette
+# TACTICAL STEALTH PALETTE (SNEAKOUT-inspired)
 # ============================================================
 
-# Map tile colours - dark charcoal/slate
-COL_WALL = (28, 30, 38)          # dark charcoal
-COL_FLOOR = (22, 24, 32)         # dark slate
-COL_START = (80, 160, 255)       # cool blue for start
-COL_VAULT = (180, 120, 255)      # purple for vault
-COL_EXIT = (60, 220, 120)        # emerald for exit
+COL_VOID = (11, 14, 17)             # #0B0E11 deep charcoal background
+COL_SURFACE = (16, 20, 24)          # #101418 dark card/panel surface
+COL_SURFACE_ALT = (22, 27, 33)      # #161B21 raised row / button surface
+COL_BORDER = (36, 43, 51)           # #242B33 crisp subtle border
+COL_BORDER_BRIGHT = (56, 66, 78)    # #38424E active border
 
-# Entity colours - UPDATED per spec
-COL_PLAYER = (40, 230, 240)      # bright cyan for player
-COL_ENEMY_PATROL = (94, 234, 212)   # #5eead4 - teal/green for patrol
-COL_ENEMY_CHASE = (255, 84, 112)    # #ff5470 - red for chase
-COL_ENEMY_FLANK = (255, 180, 84)    # #ffb454 - amber for flank
+COL_ACCENT_LIME = (216, 245, 43)    # #D8F52B signature electric lime
+COL_ACCENT_MINT = (42, 245, 152)    # #2AF598 extraction / online mint
+COL_ACCENT_RED = (242, 56, 90)      # #F2385A danger / guard / alert
+COL_ACCENT_AMBER = (255, 180, 84)   # #FFB454 flank / warning amber
+
+COL_TEXT_PRIMARY = (242, 244, 247)  # #F2F4F7 crisp white
+COL_TEXT_SECONDARY = (138, 148, 160)# #8A94A0 cool slate gray
+COL_TEXT_DIM = (92, 102, 114)       # #5C6672 muted label text
+
+# Sector names mapped to the actual 4 game levels
+SECTOR_INFO = {
+    1: ("SECTOR 01", "BLACKOUT", "Rooms & corridors facility"),
+    2: ("SECTOR 02", "HOLLOW", "Subterranean cave network"),
+    3: ("SECTOR 03", "LABYRINTH", "Interconnected loop maze"),
+    4: ("SECTOR 04", "TRIAD", "Three-lane tactical complex"),
+}
+
+# ============================================================
+# COLOURS (R, G, B) - Backward-compatible constants
+# ============================================================
+
+# Map tile colours - dark tactical charcoal/slate
+COL_WALL = (30, 37, 45)             # #1E252D server block wall
+COL_FLOOR = (19, 24, 30)            # #13181E tactical floor
+COL_START = (90, 175, 255)          # subtle cool blue spawn
+COL_VAULT = COL_ACCENT_LIME         # electric lime vault/key tile
+COL_EXIT = COL_ACCENT_MINT          # mint extraction exit
+
+# Entity colours
+COL_PLAYER = COL_ACCENT_LIME        # electric lime stealth operative
+COL_ENEMY_PATROL = (242, 92, 118)   # alert crimson-rose patrol guard
+COL_ENEMY_CHASE = (255, 56, 86)     # intense crimson chase guard
+COL_ENEMY_FLANK = (255, 180, 84)    # amber flank guard
 COL_ENEMIES = [COL_ENEMY_PATROL, COL_ENEMY_CHASE, COL_ENEMY_FLANK]
 
 # Enemy state colours (for markers, glows, UI)
@@ -36,56 +66,51 @@ COL_STATE_CHASE = COL_ENEMY_CHASE
 COL_STATE_FLANK = COL_ENEMY_FLANK
 
 # UI colours - dark sidebar
-COL_PANEL_BG = (14, 16, 22)           # near-black slate
-COL_PANEL_TEXT = (220, 225, 235)      # off-white text
-COL_PANEL_ACCENT = (80, 180, 255)     # cyan accent for headers
-COL_PANEL_DIM = (100, 110, 130)       # dim text
-COL_CAUGHT = (255, 84, 112)           # red
-COL_ESCAPED = (60, 220, 120)          # emerald
-COL_STATUS_BG = (10, 12, 18)          # darker than panel
-COL_STATUS_TEXT = (200, 205, 215)     # off-white
+COL_PANEL_BG = COL_SURFACE
+COL_PANEL_TEXT = COL_TEXT_PRIMARY
+COL_PANEL_ACCENT = COL_ACCENT_LIME
+COL_PANEL_DIM = COL_TEXT_DIM
+COL_CAUGHT = COL_ACCENT_RED
+COL_ESCAPED = COL_ACCENT_MINT
+COL_STATUS_BG = COL_SURFACE
+COL_STATUS_TEXT = COL_TEXT_SECONDARY
 
-# Grid line colour - very subtle
-COL_GRID_LINE = (40, 44, 56)
-COL_PANEL_BORDER = (50, 55, 70)
-COL_STATUS_BORDER = (50, 55, 70)
+# Grid line & border colours
+COL_GRID_LINE = (29, 36, 44)
+COL_PANEL_BORDER = COL_BORDER
+COL_STATUS_BORDER = COL_BORDER
 
 # Lighting colours
-COL_VIGNETTE = (0, 0, 0, 160)           # vignette overlay (RGBA)
-COL_TORCH_GLOW = (255, 180, 60, 120)    # warm orange torch glow (RGBA)
-COL_VAULT_GLOW = (180, 120, 255, 100)   # purple vault glow (RGBA)
-COL_EXIT_GLOW = (60, 220, 120, 80)      # green exit glow (RGBA)
+COL_VIGNETTE = (0, 0, 0, 140)
+COL_TORCH_GLOW = (216, 245, 43, 90)
+COL_VAULT_GLOW = (216, 245, 43, 120)
+COL_EXIT_GLOW = (42, 245, 152, 110)
 
-# Vision cone colours (translucent, per state)
-COL_VISION_PATROL = (94, 234, 212, 45)    # teal ~18% alpha
-COL_VISION_CHASE = (255, 84, 112, 55)     # red ~22% alpha
-COL_VISION_FLANK = (255, 180, 84, 50)     # amber ~20% alpha
+# Vision cone colours (translucent crimson/amber matching reference video)
+COL_VISION_PATROL = (242, 56, 90, 42)
+COL_VISION_CHASE = (255, 56, 86, 68)
+COL_VISION_FLANK = (255, 180, 84, 52)
 
-# Heatmap gradient - PURPLE (low) -> MAGENTA -> ORANGE -> YELLOW (high)
-# 5-stop smooth ramp with transparent start
+# Heatmap gradient - cool cyan -> lime -> amber -> crimson
 HEATMAP_STOPS = [
-    (0.00, (100,  40, 140,   0)),   # transparent purple (start)
-    (0.25, (160,  60, 200,  70)),   # deep purple
-    (0.50, (220,  50, 180, 130)),   # magenta
-    (0.75, (255, 140,  40, 180)),   # orange
-    (1.00, (255, 230,  30, 220)),   # bright yellow (high)
+    (0.00, (100,  40, 140,   0)),   # transparent start
+    (0.25, (140,  45, 155,  68)),   # deep purple
+    (0.50, (220,  56, 125, 122)),   # magenta-crimson
+    (0.75, (255, 130,  50, 170)),   # warm orange
+    (1.00, (216, 245,  43, 210)),   # electric lime peak
 ]
 HEATMAP_MIN_ALPHA = 0
-HEATMAP_MAX_ALPHA = 220
+HEATMAP_MAX_ALPHA = 210
 
 # ============================================================
 # KEY MAPPINGS
 # ============================================================
 
-# Movement keys (filled in gui.py after pygame import)
 MOVE_KEYS = {}
-
-# UI toggle keys (filled in gui.py after pygame import)
 TOGGLE_HEATMAP = None        # H
 TOGGLE_ENEMY_PATHS = None    # E
 TOGGLE_REPLAY = None         # P
 TOGGLE_RESULTS = None        # G
-# TOGGLE_PATH_COMPARISON removed (C key dropped per spec)
 
 # ============================================================
 # SPRITE NAMES
@@ -100,13 +125,13 @@ _SPRITE_NAMES = [
 # MENU CONSTANTS
 # ============================================================
 
-MENU_TITLE = "Adaptive Enemies"
-MENU_FONT_SIZE = 48
-MENU_ITEM_FONT_SIZE = 28
-MENU_SMALL_FONT_SIZE = 20
+MENU_TITLE = "SNEAK OUT."
+MENU_FONT_SIZE = 64
+MENU_ITEM_FONT_SIZE = 22
+MENU_SMALL_FONT_SIZE = 16
 
 # ============================================================
-# HEATMAP LEGEND CONSTANTS (horizontal, per reference)
+# HEATMAP LEGEND CONSTANTS
 # ============================================================
 
 HEATMAP_LEGEND_WIDTH = 240
@@ -123,16 +148,13 @@ PANEL_HEADER_SIZE = 22
 PANEL_BODY_SIZE = 15
 PANEL_SMALL_SIZE = 13
 
-# Enemy status row height
 ENEMY_ROW_HEIGHT = 28
 ENEMY_ICON_SIZE = 20
 
-# Markov bars
-MARKOV_BAR_HEIGHT = 14
+MARKOV_BAR_HEIGHT = 12
 MARKOV_BAR_GAP = 4
 MARKOV_MAX_BARS = 3
 
-# Objectives
 OBJECTIVE_ICON_SIZE = 18
 OBJECTIVE_GAP = 10
 
@@ -140,11 +162,11 @@ OBJECTIVE_GAP = 10
 # ANIMATION / EFFECT CONSTANTS
 # ============================================================
 
-TORCH_FLICKER_SPEED = 0.12      # seconds per frame
-TORCH_FRAMES = 5                # torch0..torch4
-VIGNETTE_INTENSITY = 0.65       # 0-1, multiplied by COL_VIGNETTE alpha
-GLOW_PULSE_SPEED = 2.0          # radians per second
-GLOW_PULSE_AMPLITUDE = 0.15     # 15% alpha modulation
+TORCH_FLICKER_SPEED = 0.12
+TORCH_FRAMES = 5
+VIGNETTE_INTENSITY = 0.50
+GLOW_PULSE_SPEED = 2.0
+GLOW_PULSE_AMPLITUDE = 0.15
 
 # ============================================================
 # REPLAY CONSTANTS
@@ -159,22 +181,22 @@ TIMELINE_TRACK_HEIGHT = 8
 # ============================================================
 
 DEFAULT_MUSIC_PATH = "assets/audio/dungeon_theme.ogg"
-MUSIC_DEFAULT_VOLUME = 0.5
+MUSIC_DEFAULT_VOLUME = 0.45
 MUSIC_VOLUME_STEP = 0.1
 MUSIC_FADEOUT_MS = 1000
-COL_AUDIO_ON = COL_ESCAPED
-COL_AUDIO_OFF = (150, 155, 170)
+COL_AUDIO_ON = COL_ACCENT_MINT
+COL_AUDIO_OFF = COL_TEXT_DIM
 
 # ============================================================
 # DEMO MODE & MENU CONSTANTS
 # ============================================================
 
-MENU_WIDTH = 800
-MENU_HEIGHT = 620
-COL_MENU_HIGHLIGHT_BG = (60, 80, 120)
-COL_MENU_ROW_BG = (30, 34, 48)
-COL_MENU_SELECTED_LEVEL_BG = (38, 50, 74)
-COL_MENU_HINT = (130, 135, 150)
+MENU_WIDTH = 1180
+MENU_HEIGHT = 720
+COL_MENU_HIGHLIGHT_BG = (32, 39, 46)
+COL_MENU_ROW_BG = COL_SURFACE_ALT
+COL_MENU_SELECTED_LEVEL_BG = (26, 33, 38)
+COL_MENU_HINT = COL_TEXT_DIM
 
 DEMO_DEFAULT_ROUNDS = 15
 DEMO_MIN_ROUNDS = 5
@@ -188,13 +210,13 @@ DEMO_SPEED_STEP = 2
 
 DEMO_ROUND_BANNER_SECONDS = 1.2
 
-COL_DEMO_STATUS = (255, 200, 90)
+COL_DEMO_STATUS = COL_ACCENT_AMBER
 COL_DEMO_PAUSED = (255, 140, 80)
-COL_SUMMARY_BG = (14, 16, 24, 230)
-COL_SUMMARY_CARD_BG = (22, 26, 38)
-COL_SUMMARY_BORDER = COL_PANEL_ACCENT
-COL_CHART_BG = (16, 18, 28)
-COL_CHART_GRID = (42, 48, 64)
+COL_SUMMARY_BG = (11, 14, 17, 236)
+COL_SUMMARY_CARD_BG = COL_SURFACE_ALT
+COL_SUMMARY_BORDER = COL_ACCENT_LIME
+COL_CHART_BG = COL_VOID
+COL_CHART_GRID = COL_BORDER
 
 DEMO_SQUARE_SIZE = 12
 DEMO_SQUARE_GAP = 3

@@ -1,0 +1,1114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>SNEAKOUT · Adaptive Enemies 3D</title>
+<style>
+  :root {
+    --void: #0B0E11;
+    --surface: #101418;
+    --surface-alt: #161B21;
+    --border: #242B33;
+    --border-bright: #38424E;
+    --lime: #D8F52B;
+    --mint: #2AF598;
+    --red: #F2385A;
+    --amber: #FFB454;
+    --text: #F2F4F7;
+    --muted: #8A94A0;
+    --dim: #5C6672;
+    --mono: ui-monospace, "Cascadia Mono", "Consolas", "Liberation Mono", monospace;
+    --sans: "Segoe UI", "Bahnschrift", system-ui, -apple-system, sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: var(--void); color: var(--text);
+    font-family: var(--sans);
+  }
+
+  body::before {
+    content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0;
+    background-image:
+      linear-gradient(to right, rgba(255,255,255,0.025) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(255,255,255,0.025) 1px, transparent 1px);
+    background-size: 48px 48px;
+  }
+
+  .app {
+    position: relative; z-index: 1;
+    display: grid;
+    grid-template-rows: 52px 1fr 74px;
+    width: 100%; height: 100%;
+  }
+
+  /* ---- TOP NAV BAR ---- */
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 24px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+  }
+  .brand { display: flex; align-items: center; gap: 11px; cursor: pointer; }
+  .brand-badge {
+    width: 28px; height: 28px; border-radius: 4px;
+    background: var(--lime); display: grid; place-items: center;
+  }
+  .brand-badge svg { width: 14px; height: 14px; fill: var(--void); }
+  .brand-title { font-size: 15px; font-weight: 800; letter-spacing: 0.08em; line-height: 1.05; }
+  .brand-sub { font-family: var(--mono); font-size: 9px; color: var(--dim); letter-spacing: 0.14em; }
+
+  .nav-tabs { display: flex; align-items: center; gap: 28px; height: 100%; }
+  .nav-tab {
+    background: none; border: none; color: var(--muted); cursor: pointer;
+    font-family: var(--mono); font-size: 11px; font-weight: 700; letter-spacing: 0.1em;
+    height: 100%; position: relative; padding: 0 4px;
+    transition: color 0.15s;
+  }
+  .nav-tab:hover { color: var(--text); }
+  .nav-tab.active { color: var(--text); }
+  .nav-tab.active::after {
+    content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px;
+    background: var(--lime);
+  }
+
+  .topbar-right { display: flex; align-items: center; gap: 14px; }
+  .music-pill {
+    font-family: var(--mono); font-size: 10px; font-weight: 700; letter-spacing: 0.08em;
+    background: var(--surface-alt); border: 1px solid var(--border);
+    color: var(--dim); padding: 5px 10px; border-radius: 3px; cursor: pointer;
+    transition: all 0.15s;
+  }
+  .music-pill.on { color: var(--mint); border-color: rgba(42,245,152,0.38); }
+  .online-dot {
+    display: flex; align-items: center; gap: 7px;
+    font-family: var(--mono); font-size: 10px; color: var(--muted); letter-spacing: 0.1em;
+  }
+  .online-dot::before {
+    content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--mint);
+    box-shadow: 0 0 8px var(--mint);
+  }
+
+  /* ---- MAIN VIEWS ---- */
+  .main { position: relative; overflow: hidden; display: flex; }
+
+  /* MENU VIEW */
+  .menu-view {
+    display: grid; grid-template-columns: minmax(360px, 430px) 1fr;
+    gap: 36px; width: 100%; height: 100%;
+    padding: 34px 44px; align-items: center;
+  }
+  .eyebrow {
+    display: flex; align-items: center; gap: 8px;
+    font-family: var(--mono); font-size: 11px; font-weight: 700;
+    color: var(--lime); letter-spacing: 0.14em; margin-bottom: 12px;
+  }
+  .eyebrow .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--lime); }
+  .hero-title {
+    font-size: clamp(54px, 6.2vw, 78px); font-weight: 900;
+    line-height: 0.9; letter-spacing: -0.02em; margin-bottom: 18px;
+  }
+  .hero-title .accent { color: var(--lime); display: block; }
+  .hero-desc {
+    color: var(--muted); font-size: 14px; line-height: 1.55;
+    max-width: 390px; margin-bottom: 22px;
+  }
+  .section-label {
+    font-family: var(--mono); font-size: 10px; color: var(--dim);
+    letter-spacing: 0.12em; margin-bottom: 8px;
+  }
+  .map-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 22px;
+  }
+  .map-chip {
+    background: var(--surface-alt); border: 1px solid var(--border);
+    border-radius: 4px; padding: 9px 12px; cursor: pointer;
+    display: flex; justify-content: space-between; align-items: center;
+    transition: all 0.15s; text-align: left;
+  }
+  .map-chip:hover { border-color: var(--border-bright); }
+  .map-chip.selected {
+    border-color: var(--lime); background: rgba(216,245,43,0.08);
+  }
+  .map-chip .mc-name {
+    font-family: var(--mono); font-size: 11px; font-weight: 700; color: var(--text);
+  }
+  .map-chip.selected .mc-name { color: var(--lime); }
+  .map-chip .mc-size { font-family: var(--mono); font-size: 10px; color: var(--dim); }
+
+  .cta-row { display: flex; gap: 12px; }
+  .btn-primary {
+    background: var(--lime); color: var(--void); border: none;
+    border-radius: 4px; padding: 13px 22px; cursor: pointer;
+    font-family: var(--mono); font-size: 12px; font-weight: 800; letter-spacing: 0.08em;
+    transition: transform 0.1s, filter 0.15s;
+  }
+  .btn-primary:hover { filter: brightness(1.07); transform: translateY(-1px); }
+  .btn-secondary {
+    background: var(--surface-alt); color: var(--text);
+    border: 1px solid var(--border-bright); border-radius: 4px;
+    padding: 13px 18px; cursor: pointer;
+    font-family: var(--mono); font-size: 12px; font-weight: 700; letter-spacing: 0.08em;
+    transition: border-color 0.15s;
+  }
+  .btn-secondary:hover { border-color: var(--lime); }
+
+  .preview-frame {
+    position: relative; width: 100%; height: 100%; min-height: 360px;
+    background: #0D1115; border: 1px solid var(--border); border-radius: 5px;
+    overflow: hidden;
+  }
+  .preview-frame canvas { width: 100%; height: 100%; display: block; }
+  .cam-badge {
+    position: absolute; top: 14px; right: 14px;
+    display: flex; align-items: center; gap: 7px;
+    background: rgba(16,20,24,0.88); border: 1px solid var(--border);
+    border-radius: 3px; padding: 4px 10px;
+    font-family: var(--mono); font-size: 10px; color: var(--muted); letter-spacing: 0.1em;
+  }
+  .cam-badge::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--lime); }
+  .sector-tag {
+    position: absolute; bottom: 14px; right: 16px;
+    font-family: var(--mono); font-size: 10px; color: var(--dim); letter-spacing: 0.12em;
+  }
+
+  /* GAME VIEW */
+  .game-view {
+    display: grid; grid-template-columns: 290px 1fr;
+    width: 100%; height: 100%;
+  }
+  .sidebar {
+    background: var(--surface); border-right: 1px solid var(--border);
+    padding: 20px 20px 16px;
+    display: flex; flex-direction: column;
+    overflow-y: auto;
+  }
+  .mission-title { font-size: 34px; font-weight: 900; letter-spacing: -0.02em; line-height: 1.05; }
+  .mission-sub {
+    font-family: var(--mono); font-size: 10px; color: var(--dim);
+    letter-spacing: 0.12em; margin: 4px 0 16px;
+    padding-bottom: 14px; border-bottom: 1px solid var(--border);
+  }
+  .obj-item {
+    display: flex; align-items: center; gap: 10px;
+    font-size: 13px; color: var(--text); margin-bottom: 9px;
+  }
+  .obj-item.done { color: var(--dim); text-decoration: line-through; }
+  .obj-box {
+    width: 14px; height: 14px; border-radius: 2px;
+    border: 1px solid var(--border-bright); background: var(--surface-alt);
+    display: grid; place-items: center; font-size: 10px; font-weight: 900; color: var(--void);
+  }
+  .obj-item.done .obj-box { background: var(--lime); border-color: var(--lime); }
+
+  .detect-block { margin: 14px 0; }
+  .detect-head {
+    display: flex; justify-content: space-between;
+    font-family: var(--mono); font-size: 10px; letter-spacing: 0.1em; margin-bottom: 6px;
+  }
+  .detect-bar {
+    height: 6px; width: 100%; background: var(--surface-alt); border-radius: 3px; overflow: hidden;
+  }
+  .detect-fill { height: 100%; width: 12%; background: var(--mint); transition: width 0.25s, background 0.25s; }
+  .status-line { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-top: 8px; }
+
+  .toggle-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 16px 0; }
+  .toggle-btn {
+    background: var(--surface-alt); border: 1px solid var(--border);
+    color: var(--muted); border-radius: 3px; padding: 8px 4px;
+    font-family: var(--mono); font-size: 10px; font-weight: 700; letter-spacing: 0.06em;
+    cursor: pointer; transition: all 0.15s;
+  }
+  .toggle-btn.on { color: var(--lime); border-color: var(--lime); background: rgba(216,245,43,0.08); }
+
+  .guards-list { margin-top: 4px; }
+  .guard-row {
+    display: flex; justify-content: space-between; align-items: center;
+    font-family: var(--mono); font-size: 11px; padding: 4px 0;
+  }
+  .guard-left { display: flex; align-items: center; gap: 8px; }
+  .guard-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--red); }
+
+  .dpad-wrap { margin-top: auto; padding-top: 14px; }
+  .dpad { display: flex; gap: 6px; }
+  .pad-btn {
+    background: var(--surface-alt); border: 1px solid var(--border-bright);
+    color: var(--text); border-radius: 3px; height: 34px; min-width: 34px;
+    font-family: var(--mono); font-size: 12px; font-weight: 700; cursor: pointer;
+    transition: border-color 0.12s, background 0.12s;
+  }
+  .pad-btn:hover { border-color: var(--lime); background: rgba(216,245,43,0.08); }
+  .pad-btn.wait { flex: 1; font-size: 11px; letter-spacing: 0.08em; }
+
+  .arena {
+    position: relative; width: 100%; height: 100%; overflow: hidden;
+    background: radial-gradient(circle at 50% 45%, #12171D 0%, #0B0E11 72%);
+  }
+  .arena canvas { width: 100%; height: 100%; display: block; cursor: grab; }
+  .arena canvas:active { cursor: grabbing; }
+
+  .arena-hint {
+    position: absolute; top: 12px; left: 14px;
+    background: rgba(16,20,24,0.78); border: 1px solid var(--border);
+    border-radius: 3px; padding: 4px 10px;
+    font-family: var(--mono); font-size: 10px; color: var(--muted); letter-spacing: 0.06em;
+    pointer-events: none;
+  }
+
+  .minimap-card {
+    position: absolute; right: 16px; bottom: 16px;
+    width: 184px; height: 126px;
+    background: rgba(12,15,19,0.94); border: 1px solid var(--border-bright);
+    border-radius: 4px; padding: 6px 8px 8px;
+    display: flex; flex-direction: column;
+    box-shadow: 0 12px 30px rgba(0,0,0,0.45);
+  }
+  .mm-head {
+    display: flex; justify-content: space-between;
+    font-family: var(--mono); font-size: 10px; color: var(--muted); margin-bottom: 4px;
+  }
+  .mm-turn { color: var(--lime); font-weight: 700; }
+  .minimap-card canvas { width: 100%; flex: 1; display: block; }
+
+  /* ---- BOTTOM 3 CARDS ---- */
+  .bottombar {
+    display: grid; grid-template-columns: repeat(3, 1fr);
+    background: var(--surface); border-top: 1px solid var(--border);
+    padding: 0 24px;
+  }
+  .info-card {
+    padding: 12px 18px 10px 0; display: flex; flex-direction: column; justify-content: center;
+    position: relative;
+  }
+  .info-card + .info-card {
+    padding-left: 22px; border-left: 1px solid var(--border);
+  }
+  .ic-top {
+    display: flex; justify-content: space-between;
+    font-family: var(--mono); font-size: 9px; color: var(--dim); letter-spacing: 0.12em;
+    margin-bottom: 3px;
+  }
+  .ic-title { font-size: 14px; font-weight: 700; color: var(--text); }
+  .ic-sub { font-family: var(--mono); font-size: 10px; color: var(--muted); margin-top: 2px; }
+
+  /* ---- MODALS ---- */
+  .modal-backdrop {
+    position: fixed; inset: 0; z-index: 40;
+    background: rgba(6,8,10,0.78); backdrop-filter: blur(4px);
+    display: none; place-items: center;
+  }
+  .modal-backdrop.open { display: grid; }
+  .modal {
+    width: min(500px, 92vw);
+    background: var(--surface); border: 1px solid var(--border-bright);
+    border-radius: 5px; padding: 24px 26px 26px;
+    box-shadow: 0 24px 60px rgba(0,0,0,0.6);
+  }
+  .modal-head {
+    display: flex; justify-content: space-between; align-items: flex-start;
+    padding-bottom: 16px; border-bottom: 1px solid var(--border); margin-bottom: 18px;
+  }
+  .modal-eyebrow {
+    font-family: var(--mono); font-size: 10px; color: var(--dim); letter-spacing: 0.12em;
+  }
+  .modal-title { font-size: 28px; font-weight: 900; letter-spacing: -0.01em; margin-top: 2px; }
+  .modal-close {
+    background: var(--surface-alt); border: 1px solid var(--border);
+    color: var(--muted); width: 28px; height: 28px; border-radius: 3px;
+    cursor: pointer; font-family: var(--mono); font-weight: 700;
+  }
+  .modal-close:hover { color: var(--text); border-color: var(--border-bright); }
+  .modal-text { font-size: 13px; color: var(--muted); line-height: 1.55; margin-bottom: 16px; }
+  .key-table { display: flex; flex-direction: column; gap: 9px; }
+  .key-row { display: flex; justify-content: space-between; font-size: 12px; }
+  .key-row code { font-family: var(--mono); font-weight: 700; color: var(--lime); }
+  .setting-row {
+    display: flex; justify-content: space-between; align-items: center;
+    background: var(--surface-alt); border: 1px solid var(--border);
+    border-radius: 4px; padding: 11px 14px; margin-bottom: 9px; cursor: pointer;
+    font-size: 13px; font-weight: 600;
+  }
+  .setting-row .val { font-family: var(--mono); font-size: 11px; font-weight: 800; color: var(--dim); }
+  .setting-row.on { border-color: var(--border-bright); }
+  .setting-row.on .val { color: var(--lime); }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- TOP NAV -->
+  <header class="topbar">
+    <div class="brand" onclick="goMenu()">
+      <div class="brand-badge">
+        <svg viewBox="0 0 16 16"><polygon points="8,2 15,14 1,14"/></svg>
+      </div>
+      <div>
+        <div class="brand-title">SNEAKOUT</div>
+        <div class="brand-sub">ADAPTIVE ENEMIES</div>
+      </div>
+    </div>
+
+    <nav class="nav-tabs">
+      <button class="nav-tab active" id="tabOps" onclick="goMenu()">OPERATIONS</button>
+      <button class="nav-tab" onclick="openModal('guideModal')">FIELD GUIDE</button>
+      <button class="nav-tab" onclick="openModal('settingsModal')">SETTINGS</button>
+    </nav>
+
+    <div class="topbar-right">
+      <button class="music-pill" id="musicPill" onclick="toggleMusic()">MUSIC OFF</button>
+      <div class="online-dot">SYSTEM ONLINE</div>
+    </div>
+  </header>
+
+  <!-- MAIN AREA -->
+  <main class="main">
+    <!-- START MENU -->
+    <section class="menu-view" id="menuView">
+      <div>
+        <div class="eyebrow"><span class="dot"></span> TACTICAL STEALTH SIM</div>
+        <h1 class="hero-title">SNEAK<span class="accent">OUT.</span></h1>
+        <p class="hero-desc">
+          Get in. Grab the key. Get out. Every move leaves a trace, and the guards learn how you move.
+        </p>
+        <div class="section-label">SELECT OPERATION MAP</div>
+        <div class="map-grid" id="mapGrid"></div>
+        <div class="cta-row">
+          <button class="btn-primary" onclick="startMission()">START MISSION &nbsp;→</button>
+          <button class="btn-secondary" onclick="openModal('guideModal')">FIELD GUIDE</button>
+        </div>
+      </div>
+
+      <div class="preview-frame">
+        <canvas id="previewCanvas"></canvas>
+        <div class="cam-badge">CAM / LIVE</div>
+        <div class="sector-tag" id="previewTag">SECTOR 01 / BLACKOUT FACILITY</div>
+      </div>
+    </section>
+
+    <!-- ACTIVE 3D GAMEPLAY -->
+    <section class="game-view hidden" id="gameView">
+      <aside class="sidebar">
+        <div class="eyebrow" style="margin-bottom:6px;"><span class="dot"></span> MISSION IN PROGRESS</div>
+        <div class="mission-title" id="missionTitle">BLACKOUT</div>
+        <div class="mission-sub" id="missionSub">SECTOR 01 / ROUND 01</div>
+
+        <div class="obj-item" id="objKey">
+          <div class="obj-box" id="objKeyBox"></div>
+          <span>Grab the vault key</span>
+        </div>
+        <div class="obj-item" id="objExit">
+          <div class="obj-box"></div>
+          <span>Reach extraction</span>
+        </div>
+
+        <div class="detect-block">
+          <div class="detect-head">
+            <span style="color:var(--dim)">DETECTION</span>
+            <span id="detectLabel" style="color:var(--mint)">LOW</span>
+          </div>
+          <div class="detect-bar"><div class="detect-fill" id="detectFill"></div></div>
+          <div class="status-line" id="statusLine">Locate the glowing key.</div>
+        </div>
+
+        <div class="toggle-row">
+          <button class="toggle-btn on" id="btnVision" onclick="toggleOpt('vision')">VISION</button>
+          <button class="toggle-btn" id="btnHeat" onclick="toggleOpt('heatmap')">MAP</button>
+          <button class="toggle-btn" id="btnPaths" onclick="toggleOpt('paths')">PATHS</button>
+        </div>
+
+        <div class="section-label" id="guardsHeader">GUARDS (3) · TURN 00</div>
+        <div class="guards-list" id="guardsList"></div>
+
+        <div class="dpad-wrap">
+          <div class="dpad">
+            <button class="pad-btn" onclick="doMove(-1,0)">←</button>
+            <button class="pad-btn" onclick="doMove(0,-1)">↑</button>
+            <button class="pad-btn" onclick="doMove(0,1)">↓</button>
+            <button class="pad-btn" onclick="doMove(1,0)">→</button>
+            <button class="pad-btn wait" onclick="doMove(0,0)">WAIT</button>
+          </div>
+        </div>
+      </aside>
+
+      <div class="arena">
+        <canvas id="gameCanvas"></canvas>
+        <div class="arena-hint">WASD / Arrows · Click neighbor · Drag pan · Scroll zoom · C center</div>
+        <div class="minimap-card">
+          <div class="mm-head"><span>MAP</span><span class="mm-turn" id="mmTurn">T 00</span></div>
+          <canvas id="minimapCanvas"></canvas>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- BOTTOM 3 CARDS -->
+  <footer class="bottombar">
+    <div class="info-card">
+      <div class="ic-top"><span>CURRENT OPERATION</span><span>01</span></div>
+      <div class="ic-title" id="cardOpTitle">SECTOR 01 · BLACKOUT</div>
+      <div class="ic-sub" id="cardOpSub">Rooms &amp; Corridors (30x15)</div>
+    </div>
+    <div class="info-card">
+      <div class="ic-top"><span>THREAT PROFILE</span><span>02</span></div>
+      <div class="ic-title">Adaptive patrols</div>
+      <div class="ic-sub">Guards learn your routes</div>
+    </div>
+    <div class="info-card">
+      <div class="ic-top"><span>FIELD CONTROLS</span><span>03</span></div>
+      <div class="ic-title">Keyboard &amp; mouse</div>
+      <div class="ic-sub">WASD / Arrows / Click to move</div>
+    </div>
+  </footer>
+</div>
+
+<!-- ROUND END MODAL -->
+<div class="modal-backdrop" id="roundModal">
+  <div class="modal">
+    <div class="modal-head">
+      <div>
+        <div class="modal-eyebrow" id="reEyebrow">SECTOR 01 / BLACKOUT</div>
+        <div class="modal-title" id="reTitle">SIGNAL LOST</div>
+      </div>
+    </div>
+    <p class="modal-text" id="reText"></p>
+    <div class="cta-row">
+      <button class="btn-primary" onclick="nextRound()">NEXT ROUND &nbsp;→</button>
+      <button class="btn-secondary" onclick="goMenu()">MAIN MENU</button>
+    </div>
+  </div>
+</div>
+
+<!-- FIELD GUIDE MODAL -->
+<div class="modal-backdrop" id="guideModal">
+  <div class="modal">
+    <div class="modal-head">
+      <div>
+        <div class="modal-eyebrow">SNEAKOUT / OPERATIONS MANUAL</div>
+        <div class="modal-title">FIELD GUIDE</div>
+      </div>
+      <button class="modal-close" onclick="closeModals()">X</button>
+    </div>
+    <p class="modal-text">
+      Infiltrate the facility, grab the glowing vault key, and reach the illuminated green extraction door. Guards adapt to your routes across rounds.
+    </p>
+    <div class="key-table">
+      <div class="key-row"><code>W A S D / Arrows</code><span>Move one tile</span></div>
+      <div class="key-row"><code>SPACE</code><span>Wait one turn</span></div>
+      <div class="key-row"><code>Click adjacent tile</code><span>Move directly on 3D floor</span></div>
+      <div class="key-row"><code>Drag / Scroll / C</code><span>Pan, zoom &amp; re-center camera</span></div>
+      <div class="key-row"><code>V / H / E</code><span>Toggle vision / heatmap / paths</span></div>
+      <div class="key-row"><code>M</code><span>Toggle background music</span></div>
+      <div class="key-row"><code>ESC</code><span>Return to menu / close modal</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- SETTINGS MODAL -->
+<div class="modal-backdrop" id="settingsModal">
+  <div class="modal">
+    <div class="modal-head">
+      <div>
+        <div class="modal-eyebrow">SYSTEM CONFIGURATION</div>
+        <div class="modal-title">SETTINGS</div>
+      </div>
+      <button class="modal-close" onclick="closeModals()">X</button>
+    </div>
+    <div class="setting-row on" id="setSfx" onclick="toggleOpt('sfx')"><span>Sound effects</span><span class="val">ON</span></div>
+    <div class="setting-row" id="setMusic" onclick="toggleMusic()"><span>Background music</span><span class="val">OFF</span></div>
+    <div class="setting-row on" id="setVision" onclick="toggleOpt('vision')"><span>Guard vision zones</span><span class="val">ON</span></div>
+    <div class="setting-row" id="setHeat" onclick="toggleOpt('heatmap')"><span>Learned route heatmap</span><span class="val">OFF</span></div>
+    <div class="setting-row" id="setPaths" onclick="toggleOpt('paths')"><span>Enemy path previews</span><span class="val">OFF</span></div>
+    <div class="setting-row on" id="setFollow" onclick="toggleOpt('follow')"><span>Camera auto-follow</span><span class="val">ON</span></div>
+  </div>
+</div>
+
+<script>
+const state = {
+  levels: [],
+  selectedLevel: 1,
+  game: null,
+  inMenu: true,
+  opts: { sfx: true, music: false, vision: true, heatmap: false, paths: false, follow: true },
+  cam: { x: 0, y: 0, targetX: 0, targetY: 0, zoom: 1.0, dragging: false, lastX: 0, lastY: 0 },
+  hoverTile: null,
+  playerAnim: { x: 0, y: 0 },
+};
+
+// ---------------- WEB AUDIO ENGINE ----------------
+let audioCtx = null;
+let musicTimer = null;
+let musicStep = 0;
+function ensureAudio() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+}
+function playTone(freq, dur, type='sine', vol=0.12) {
+  if (!state.opts.sfx) return;
+  try {
+    ensureAudio();
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, audioCtx.currentTime);
+    g.gain.setValueAtTime(vol, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(); o.stop(audioCtx.currentTime + dur);
+  } catch {}
+}
+function sfxStep() { playTone(160, 0.05, 'triangle', 0.08); }
+function sfxKey() { playTone(587, 0.09, 'sine', 0.14); setTimeout(()=>playTone(880, 0.14, 'sine', 0.14), 70); setTimeout(()=>playTone(1175, 0.2, 'sine', 0.14), 150); }
+function sfxCaught() { playTone(220, 0.16, 'sawtooth', 0.11); setTimeout(()=>playTone(140, 0.3, 'sawtooth', 0.12), 140); }
+function sfxEscaped() { [523,659,784,1047].forEach((f,i)=>setTimeout(()=>playTone(f, 0.18, 'sine', 0.12), i*80)); }
+function toggleMusic() {
+  state.opts.music = !state.opts.music;
+  if (state.opts.music) {
+    ensureAudio();
+    const bass = [55, 55, 65.4, 55, 49, 49, 61.7, 55];
+    musicTimer = setInterval(() => {
+      if (!state.opts.music || !audioCtx) return;
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = 'triangle';
+      o.frequency.setValueAtTime(bass[musicStep % bass.length], audioCtx.currentTime);
+      g.gain.setValueAtTime(0.045, audioCtx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.34);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(); o.stop(audioCtx.currentTime + 0.36);
+      musicStep++;
+    }, 420);
+  } else if (musicTimer) {
+    clearInterval(musicTimer); musicTimer = null;
+  }
+  syncUI();
+}
+
+// ---------------- API & INIT ----------------
+async function api(url, method='GET', body=null) {
+  const res = await fetch(url, {
+    method,
+    headers: { 'Content-Type': 'application/json' },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  return await res.json();
+}
+
+async function init() {
+  const data = await api('/api/levels');
+  state.levels = data.levels || [];
+  renderMapChips();
+  syncUI();
+  resizeCanvases();
+  requestAnimationFrame(loop);
+}
+
+function renderMapChips() {
+  const grid = document.getElementById('mapGrid');
+  grid.innerHTML = state.levels.map(l => `
+    <button class="map-chip ${l.level === state.selectedLevel ? 'selected' : ''}" onclick="selectLevel(${l.level})">
+      <span class="mc-name">${String(l.level).padStart(2,'0')} ${l.title}</span>
+      <span class="mc-size">${l.width}x${l.height}</span>
+    </button>
+  `).join('');
+  const cur = state.levels.find(l => l.level === state.selectedLevel) || state.levels[0];
+  if (cur) {
+    document.getElementById('previewTag').textContent = `${cur.sectorCode} / ${cur.title} FACILITY`;
+    document.getElementById('cardOpTitle').textContent = `${cur.sectorCode} · ${cur.title}`;
+    document.getElementById('cardOpSub').textContent = `${cur.subtitle} (${cur.width}x${cur.height})`;
+  }
+}
+
+function selectLevel(lvl) {
+  state.selectedLevel = lvl;
+  playTone(620, 0.04, 'sine', 0.07);
+  renderMapChips();
+}
+
+async function startMission() {
+  playTone(720, 0.06, 'sine', 0.1);
+  const g = await api('/api/new', 'POST', { level: state.selectedLevel });
+  state.game = g;
+  state.playerAnim = { x: g.player[0], y: g.player[1] };
+  state.inMenu = false;
+  document.getElementById('menuView').classList.add('hidden');
+  document.getElementById('gameView').classList.remove('hidden');
+  document.getElementById('tabOps').classList.add('active');
+  closeModals();
+  resizeCanvases();
+  centerCameraOnPlayer(true);
+  syncGameHUD();
+}
+
+function goMenu() {
+  state.inMenu = true;
+  document.getElementById('gameView').classList.add('hidden');
+  document.getElementById('menuView').classList.remove('hidden');
+  closeModals();
+  resizeCanvases();
+}
+
+async function doMove(dx, dy) {
+  if (!state.game || state.game.roundEnded || state.inMenu) return;
+  const g = await api('/api/move', 'POST', { dx, dy });
+  state.game = g;
+  if (g.pickedUpKey) sfxKey();
+  else if (g.moved && !g.roundEnded) sfxStep();
+  if (g.roundEnded) {
+    if (g.caught) sfxCaught(); else sfxEscaped();
+    document.getElementById('reEyebrow').textContent = `${g.sectorCode} / ${g.mapTitle}`;
+    const rt = document.getElementById('reTitle');
+    rt.textContent = g.caught ? 'SIGNAL LOST' : 'EXTRACTED';
+    rt.style.color = g.caught ? 'var(--red)' : 'var(--mint)';
+    document.getElementById('reText').textContent = g.caught
+      ? `Signal lost. Your route has been learned. Round ${g.round} ended after ${g.turn} turns.`
+      : `Extraction complete in ${g.turn} turns! Guards have adapted to your route.`;
+    openModal('roundModal');
+  }
+  if (state.opts.follow) centerCameraOnPlayer(false);
+  syncGameHUD();
+}
+
+async function nextRound() {
+  playTone(700, 0.06, 'sine', 0.09);
+  const g = await api('/api/next_round', 'POST');
+  state.game = g;
+  state.playerAnim = { x: g.player[0], y: g.player[1] };
+  closeModals();
+  centerCameraOnPlayer(true);
+  syncGameHUD();
+}
+
+function toggleOpt(k) {
+  state.opts[k] = !state.opts[k];
+  playTone(540, 0.035, 'sine', 0.06);
+  syncUI();
+}
+
+function syncUI() {
+  const pill = document.getElementById('musicPill');
+  pill.textContent = state.opts.music ? 'MUSIC ON' : 'MUSIC OFF';
+  pill.classList.toggle('on', state.opts.music);
+  document.getElementById('btnVision').classList.toggle('on', state.opts.vision);
+  document.getElementById('btnHeat').classList.toggle('on', state.opts.heatmap);
+  document.getElementById('btnPaths').classList.toggle('on', state.opts.paths);
+  const map = { setSfx:'sfx', setMusic:'music', setVision:'vision', setHeat:'heatmap', setPaths:'paths', setFollow:'follow' };
+  for (const [id, k] of Object.entries(map)) {
+    const el = document.getElementById(id);
+    if (!el) continue;
+    el.classList.toggle('on', state.opts[k]);
+    el.querySelector('.val').textContent = state.opts[k] ? 'ON' : 'OFF';
+  }
+}
+
+function syncGameHUD() {
+  const g = state.game; if (!g) return;
+  document.getElementById('missionTitle').textContent = g.mapTitle;
+  document.getElementById('missionSub').textContent = `${g.sectorCode} / ROUND ${String(g.round).padStart(2,'0')}`;
+  document.getElementById('objKey').classList.toggle('done', g.gotKey);
+  document.getElementById('objKeyBox').textContent = g.gotKey ? '✓' : '';
+  document.getElementById('objExit').classList.toggle('done', g.escaped);
+  const dCol = g.anyChase || g.threat > 0.65 ? 'var(--red)' : (g.threat > 0.35 ? 'var(--amber)' : 'var(--mint)');
+  const dLbl = g.anyChase ? 'HUNTED' : (g.threat > 0.65 ? 'HIGH' : (g.threat > 0.35 ? 'ELEVATED' : 'LOW'));
+  document.getElementById('detectLabel').textContent = dLbl;
+  document.getElementById('detectLabel').style.color = dCol;
+  const fill = document.getElementById('detectFill');
+  fill.style.width = `${Math.round(g.threat * 100)}%`;
+  fill.style.background = dCol;
+  document.getElementById('statusLine').textContent = g.anyChase
+    ? 'Alert! Break line of sight.'
+    : (g.gotKey ? 'Key acquired. Reach extraction.' : 'Locate the glowing key.');
+  document.getElementById('guardsHeader').textContent = `GUARDS (${g.enemies.length}) · TURN ${String(g.turn).padStart(2,'0')}`;
+  document.getElementById('mmTurn').textContent = `T ${String(g.turn).padStart(2,'0')}`;
+  document.getElementById('cardOpTitle').textContent = `${g.sectorCode} · ${g.mapTitle}`;
+  document.getElementById('cardOpSub').textContent = `${g.archetype.replace(/_/g,' ')} (${g.width}x${g.height})`;
+  document.getElementById('guardsList').innerHTML = g.enemies.map(e => {
+    const col = e.state === 'chase' ? 'var(--red)' : (e.state === 'flank' ? 'var(--amber)' : '#F25C76');
+    return `<div class="guard-row">
+      <div class="guard-left"><span class="guard-dot" style="background:${col}"></span><span>${e.id}</span></div>
+      <span style="color:${col};font-weight:700">${e.state.toUpperCase()}</span>
+    </div>`;
+  }).join('');
+}
+
+function openModal(id) { document.getElementById(id).classList.add('open'); }
+function closeModals() { document.querySelectorAll('.modal-backdrop').forEach(m => m.classList.remove('open')); }
+
+// ---------------- 3D ISOMETRIC ENGINE ----------------
+const gameCanvas = document.getElementById('gameCanvas');
+const gctx = gameCanvas.getContext('2d');
+const previewCanvas = document.getElementById('previewCanvas');
+const pctx = previewCanvas.getContext('2d');
+const mmCanvas = document.getElementById('minimapCanvas');
+const mctx = mmCanvas.getContext('2d');
+
+function resizeCanvases() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  for (const c of [gameCanvas, previewCanvas, mmCanvas]) {
+    const r = c.getBoundingClientRect();
+    if (r.width > 0 && r.height > 0) {
+      c.width = Math.round(r.width * dpr);
+      c.height = Math.round(r.height * dpr);
+      c.getContext('2d').setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+  }
+}
+window.addEventListener('resize', resizeCanvases);
+
+function isoProject(gx, gy, z, ox, oy, tw, th) {
+  return [ox + (gx - gy) * (tw * 0.5), oy + (gx + gy) * (th * 0.5) - z];
+}
+
+function centerCameraOnPlayer(instant=false) {
+  const g = state.game; if (!g) return;
+  const tw = 58 * state.cam.zoom, th = tw * 0.5;
+  const px = (g.player[0] - g.player[1]) * (tw * 0.5);
+  const py = (g.player[0] + g.player[1]) * (th * 0.5);
+  state.cam.targetX = -px;
+  state.cam.targetY = -py;
+  if (instant) { state.cam.x = state.cam.targetX; state.cam.y = state.cam.targetY; }
+}
+
+function drawKey3D(ctx, cx, cy, size, t) {
+  const bob = Math.sin(t * 3.5) * 4;
+  cy += bob;
+  const pulse = 0.65 + 0.35 * Math.sin(t * 4);
+  const gr = ctx.createRadialGradient(cx, cy, 2, cx, cy, size * 1.3);
+  gr.addColorStop(0, `rgba(216,245,43,${0.65*pulse})`);
+  gr.addColorStop(1, 'rgba(216,245,43,0)');
+  ctx.fillStyle = gr;
+  ctx.beginPath(); ctx.arc(cx, cy, size * 1.3, 0, Math.PI * 2); ctx.fill();
+
+  ctx.strokeStyle = '#D8F52B'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(cx - size * 0.25, cy, size * 0.24, 0, Math.PI * 2); ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(cx - size * 0.02, cy);
+  ctx.lineTo(cx + size * 0.48, cy);
+  ctx.moveTo(cx + size * 0.22, cy); ctx.lineTo(cx + size * 0.22, cy + size * 0.24);
+  ctx.moveTo(cx + size * 0.40, cy); ctx.lineTo(cx + size * 0.40, cy + size * 0.18);
+  ctx.stroke();
+}
+
+function drawCharacter3D(ctx, cx, cy, color, scale, t, isPlayer=false, alert=false, hasKey=false) {
+  const pulse = 0.6 + 0.4 * Math.sin(t * (alert ? 8 : 3.4));
+  // Ground halo ring
+  ctx.strokeStyle = color; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.ellipse(cx, cy, 13 * scale, 6.5 * scale, 0, 0, Math.PI * 2); ctx.stroke();
+  ctx.fillStyle = isPlayer ? `rgba(216,245,43,${0.22*pulse})` : `rgba(242,56,90,${0.26*pulse})`;
+  ctx.beginPath(); ctx.ellipse(cx, cy, 18 * scale, 9 * scale, 0, 0, Math.PI * 2); ctx.fill();
+
+  const bob = Math.sin(t * 4.5) * 1.6 * scale;
+  // Legs/body silhouette
+  ctx.fillStyle = '#0D1116';
+  ctx.strokeStyle = color; ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.roundRect(cx - 6 * scale, cy - 22 * scale + bob, 12 * scale, 18 * scale, 4 * scale);
+  ctx.fill(); ctx.stroke();
+  // Head
+  ctx.fillStyle = color;
+  ctx.beginPath(); ctx.arc(cx, cy - 28 * scale + bob, 5.2 * scale, 0, Math.PI * 2); ctx.fill();
+  // Key backpack badge
+  if (isPlayer && hasKey) {
+    ctx.fillStyle = '#2AF598';
+    ctx.beginPath(); ctx.arc(cx + 7 * scale, cy - 16 * scale + bob, 3.2 * scale, 0, Math.PI * 2); ctx.fill();
+  }
+  if (alert) {
+    ctx.fillStyle = '#F2385A';
+    ctx.font = `900 ${Math.round(14*scale)}px monospace`;
+    ctx.textAlign = 'center';
+    ctx.fillText('!', cx, cy - 38 * scale + bob);
+  }
+}
+
+function drawWallBlock(ctx, gx, gy, ox, oy, tw, th, bh, seedVal=0) {
+  const top = [isoProject(gx,gy,bh,ox,oy,tw,th), isoProject(gx+1,gy,bh,ox,oy,tw,th), isoProject(gx+1,gy+1,bh,ox,oy,tw,th), isoProject(gx,gy+1,bh,ox,oy,tw,th)];
+  const left = [isoProject(gx,gy+1,bh,ox,oy,tw,th), isoProject(gx+1,gy+1,bh,ox,oy,tw,th), isoProject(gx+1,gy+1,0,ox,oy,tw,th), isoProject(gx,gy+1,0,ox,oy,tw,th)];
+  const right = [isoProject(gx+1,gy,bh,ox,oy,tw,th), isoProject(gx+1,gy+1,bh,ox,oy,tw,th), isoProject(gx+1,gy+1,0,ox,oy,tw,th), isoProject(gx+1,gy,0,ox,oy,tw,th)];
+
+  const drawPoly = (pts, fill, stroke) => {
+    ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
+    for (let i=1;i<pts.length;i++) ctx.lineTo(pts[i][0], pts[i][1]);
+    ctx.closePath();
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1; ctx.stroke(); }
+  };
+
+  drawPoly(left, '#1C232C', '#141920');
+  drawPoly(right, '#131820', '#0F1319');
+  drawPoly(top, '#2B3440', '#3D4A5B');
+
+  // Server rack vents & tiny LED indicator on left face
+  if (tw >= 32) {
+    ctx.strokeStyle = '#2B3644'; ctx.lineWidth = 1;
+    for (const f of [0.35, 0.58]) {
+      const a = isoProject(gx+0.15, gy+1, bh*f, ox, oy, tw, th);
+      const b = isoProject(gx+0.85, gy+1, bh*f, ox, oy, tw, th);
+      ctx.beginPath(); ctx.moveTo(a[0],a[1]); ctx.lineTo(b[0],b[1]); ctx.stroke();
+    }
+    if ((gx * 7 + gy * 13 + seedVal) % 4 === 0) {
+      const led = isoProject(gx+0.8, gy+1, bh*0.78, ox, oy, tw, th);
+      ctx.fillStyle = ((gx + gy) % 2 === 0) ? '#2AF598' : '#FFB454';
+      ctx.beginPath(); ctx.arc(led[0], led[1], 1.6, 0, Math.PI*2); ctx.fill();
+    }
+  }
+}
+
+function drawExitPortal3D(ctx, gx, gy, ox, oy, tw, th, bh, unlocked, t) {
+  const pulse = 0.65 + 0.35 * Math.sin(t * 3.8);
+  const col = unlocked ? '#2AF598' : '#30805C';
+  const base = [isoProject(gx,gy,0,ox,oy,tw,th), isoProject(gx+1,gy,0,ox,oy,tw,th), isoProject(gx+1,gy+1,0,ox,oy,tw,th), isoProject(gx,gy+1,0,ox,oy,tw,th)];
+  ctx.beginPath(); ctx.moveTo(base[0][0],base[0][1]);
+  base.slice(1).forEach(p=>ctx.lineTo(p[0],p[1]));
+  ctx.closePath();
+  ctx.fillStyle = unlocked ? `rgba(42,245,152,${0.28*pulse})` : 'rgba(42,245,152,0.1)';
+  ctx.fill();
+  ctx.strokeStyle = col; ctx.lineWidth = unlocked ? 2.2 : 1.2; ctx.stroke();
+
+  // Standing vertical portal arch
+  const p1 = isoProject(gx+0.15, gy+0.15, 0, ox, oy, tw, th);
+  const p2 = isoProject(gx+0.85, gy+0.85, 0, ox, oy, tw, th);
+  const p3 = isoProject(gx+0.85, gy+0.85, bh*1.15, ox, oy, tw, th);
+  const p4 = isoProject(gx+0.15, gy+0.15, bh*1.15, ox, oy, tw, th);
+  ctx.beginPath(); ctx.moveTo(p1[0],p1[1]); ctx.lineTo(p2[0],p2[1]); ctx.lineTo(p3[0],p3[1]); ctx.lineTo(p4[0],p4[1]); ctx.closePath();
+  ctx.fillStyle = unlocked ? `rgba(42,245,152,${0.32*pulse})` : 'rgba(20,56,42,0.35)';
+  ctx.fill();
+  ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.stroke();
+}
+
+function drawPreview(t) {
+  const r = previewCanvas.getBoundingClientRect();
+  if (!r.width || !r.height) return;
+  pctx.clearRect(0, 0, r.width, r.height);
+  const layout = [
+    [1,1,1,0,0,1,0,0,0],
+    [0,0,0,0,1,1,0,1,0],
+    [0,1,0,0,0,0,0,1,0],
+    [0,1,1,0,1,0,0,0,0],
+    [0,0,0,0,1,1,0,1,0],
+    [1,0,1,0,0,0,0,1,0],
+    [0,0,1,1,0,1,0,0,0],
+    [0,1,0,0,0,1,1,0,0],
+    [0,0,0,0,0,0,0,0,0],
+  ];
+  const tw = Math.min(r.width / 9.2, r.height / 5.4), th = tw * 0.5, bh = tw * 0.62;
+  const ox = r.width * 0.5, oy = r.height * 0.5 - (9 * th) * 0.45 + 14;
+  const danger = new Set(['3,2','4,2','5,2','4,1','4,3','3,1','5,1']);
+  const pulse = 0.55 + 0.45 * Math.sin(t * 2.8);
+
+  for (let gy=0;gy<9;gy++) for (let gx=0;gx<9;gx++) {
+    const pts = [isoProject(gx,gy,0,ox,oy,tw,th),isoProject(gx+1,gy,0,ox,oy,tw,th),isoProject(gx+1,gy+1,0,ox,oy,tw,th),isoProject(gx,gy+1,0,ox,oy,tw,th)];
+    pctx.beginPath(); pctx.moveTo(pts[0][0],pts[0][1]); pts.slice(1).forEach(p=>pctx.lineTo(p[0],p[1])); pctx.closePath();
+    pctx.fillStyle = (gx+gy)%2===0 ? '#171C23' : '#13181E'; pctx.fill();
+    if (danger.has(`${gx},${gy}`)) {
+      pctx.fillStyle = `rgba(242,56,90,${0.26*pulse})`; pctx.fill();
+    }
+    pctx.strokeStyle = '#222A34'; pctx.lineWidth = 1; pctx.stroke();
+  }
+  drawExitPortal3D(pctx, 7, 8, ox, oy, tw, th, bh*0.8, true, t);
+
+  for (let gy=0;gy<9;gy++) for (let gx=0;gx<9;gx++) {
+    if (layout[gy][gx]===1) drawWallBlock(pctx,gx,gy,ox,oy,tw,th,bh,state.selectedLevel);
+    if (gx===1 && gy===1) { const k = isoProject(gx+0.5,gy+0.5,14,ox,oy,tw,th); drawKey3D(pctx,k[0],k[1],tw*0.32,t); }
+    if (gx===4 && gy===2) { const e = isoProject(gx+0.5,gy+0.5,0,ox,oy,tw,th); drawCharacter3D(pctx,e[0],e[1],'#F2385A',tw/58,t,false,true,false); }
+    if (gx===2 && gy===7) { const p = isoProject(gx+0.5,gy+0.5,0,ox,oy,tw,th); drawCharacter3D(pctx,p[0],p[1],'#D8F52B',tw/58,t,true,false,false); }
+  }
+}
+
+function drawGame3D(t) {
+  const g = state.game;
+  const r = gameCanvas.getBoundingClientRect();
+  if (!g || !r.width || !r.height) return;
+  gctx.clearRect(0, 0, r.width, r.height);
+
+  // Smooth camera + player lerp
+  state.cam.x += (state.cam.targetX - state.cam.x) * 0.16;
+  state.cam.y += (state.cam.targetY - state.cam.y) * 0.16;
+  state.playerAnim.x += (g.player[0] - state.playerAnim.x) * 0.28;
+  state.playerAnim.y += (g.player[1] - state.playerAnim.y) * 0.28;
+
+  const tw = 58 * state.cam.zoom, th = tw * 0.5, bh = tw * 0.58;
+  const ox = r.width * 0.5 + state.cam.x;
+  const oy = r.height * 0.5 + state.cam.y;
+
+  const wallSet = new Set(g.walls.map(([x,y])=>`${x},${y}`));
+  const visionSet = new Set();
+  if (state.opts.vision) {
+    g.enemies.forEach(e => (e.vision||[]).forEach(([vx,vy]) => visionSet.add(`${vx},${vy}`)));
+  }
+  const heatMap = new Map();
+  if (state.opts.heatmap) {
+    (g.heatmap||[]).forEach(([hx,hy,v]) => heatMap.set(`${hx},${hy}`, v));
+  }
+  const pathSet = new Set();
+  if (state.opts.paths) {
+    g.enemies.forEach(e => (e.path||[]).forEach(([px,py]) => pathSet.add(`${px},${py}`)));
+  }
+
+  // Pass 1: Floor tiles
+  const pulse = 0.65 + 0.35 * Math.sin(t * 3.4);
+  for (let y=0; y<g.height; y++) {
+    for (let x=0; x<g.width; x++) {
+      const key = `${x},${y}`;
+      const pts = [isoProject(x,y,0,ox,oy,tw,th),isoProject(x+1,y,0,ox,oy,tw,th),isoProject(x+1,y+1,0,ox,oy,tw,th),isoProject(x,y+1,0,ox,oy,tw,th)];
+      if (pts[0][0] < -tw*2 || pts[0][0] > r.width+tw*2 || pts[0][1] < -th*4 || pts[0][1] > r.height+th*4) continue;
+      if (wallSet.has(key)) continue;
+
+      gctx.beginPath(); gctx.moveTo(pts[0][0],pts[0][1]); pts.slice(1).forEach(p=>gctx.lineTo(p[0],p[1])); gctx.closePath();
+      gctx.fillStyle = (x+y)%2===0 ? '#171C23' : '#13181E';
+      gctx.fill();
+
+      if (heatMap.has(key)) {
+        const v = heatMap.get(key);
+        gctx.fillStyle = v > 0.7 ? `rgba(216,245,43,${0.42*v})` : `rgba(242,56,90,${0.38*v})`;
+        gctx.fill();
+      }
+      if (visionSet.has(key)) {
+        gctx.fillStyle = `rgba(242,56,90,${0.24*pulse})`;
+        gctx.fill();
+      }
+      if (pathSet.has(key)) {
+        gctx.fillStyle = 'rgba(255,180,84,0.22)';
+        gctx.fill();
+      }
+      gctx.strokeStyle = '#212832'; gctx.lineWidth = 1; gctx.stroke();
+
+      // Hover highlight for clickable adjacent move
+      if (state.hoverTile && state.hoverTile[0]===x && state.hoverTile[1]===y) {
+        const dist = Math.abs(x - g.player[0]) + Math.abs(y - g.player[1]);
+        if (dist <= 1) {
+          gctx.strokeStyle = '#D8F52B'; gctx.lineWidth = 2; gctx.stroke();
+        }
+      }
+    }
+  }
+
+  // Pass 2: Depth-sorted 3D objects (walls, key, exit, player, enemies)
+  const items = [];
+  for (const [wx,wy] of g.walls) items.push({ depth: wx+wy, type:'wall', x:wx, y:wy });
+  if (!g.gotKey) items.push({ depth: g.vault[0]+g.vault[1]+0.2, type:'key', x:g.vault[0], y:g.vault[1] });
+  items.push({ depth: g.exit[0]+g.exit[1]+0.1, type:'exit', x:g.exit[0], y:g.exit[1] });
+  items.push({ depth: state.playerAnim.x+state.playerAnim.y+0.35, type:'player', x:state.playerAnim.x, y:state.playerAnim.y });
+  for (const e of g.enemies) items.push({ depth: e.x+e.y+0.32, type:'enemy', x:e.x, y:e.y, e });
+  items.sort((a,b) => a.depth - b.depth);
+
+  for (const it of items) {
+    const sc = isoProject(it.x, it.y, 0, ox, oy, tw, th);
+    if (sc[0] < -tw*3 || sc[0] > r.width+tw*3 || sc[1] < -bh*3 || sc[1] > r.height+bh*3) continue;
+    if (it.type === 'wall') drawWallBlock(gctx, it.x, it.y, ox, oy, tw, th, bh, g.seed);
+    else if (it.type === 'exit') drawExitPortal3D(gctx, it.x, it.y, ox, oy, tw, th, bh*0.9, g.gotKey, t);
+    else if (it.type === 'key') {
+      const kp = isoProject(it.x+0.5, it.y+0.5, 16*state.cam.zoom, ox, oy, tw, th);
+      drawKey3D(gctx, kp[0], kp[1], Math.max(12, tw*0.32), t);
+    } else if (it.type === 'player') {
+      const pp = isoProject(it.x+0.5, it.y+0.5, 0, ox, oy, tw, th);
+      drawCharacter3D(gctx, pp[0], pp[1], '#D8F52B', state.cam.zoom, t, true, false, g.gotKey);
+    } else if (it.type === 'enemy') {
+      const ep = isoProject(it.x+0.5, it.y+0.5, 0, ox, oy, tw, th);
+      const col = it.e.state === 'chase' ? '#F2385A' : (it.e.state === 'flank' ? '#FFB454' : '#F25C76');
+      drawCharacter3D(gctx, ep[0], ep[1], col, state.cam.zoom, t, false, it.e.state === 'chase', false);
+    }
+  }
+}
+
+function drawMiniMap() {
+  const g = state.game;
+  const r = mmCanvas.getBoundingClientRect();
+  if (!g || !r.width || !r.height) return;
+  mctx.clearRect(0, 0, r.width, r.height);
+  const cell = Math.max(2, Math.min(r.width / g.width, r.height / g.height));
+  const ox = (r.width - g.width * cell) * 0.5, oy = (r.height - g.height * cell) * 0.5;
+  const wallSet = new Set(g.walls.map(([x,y])=>`${x},${y}`));
+  for (let y=0; y<g.height; y++) for (let x=0; x<g.width; x++) {
+    mctx.fillStyle = wallSet.has(`${x},${y}`) ? '#2C3540' : '#14191F';
+    mctx.fillRect(ox + x*cell, oy + y*cell, cell+0.4, cell+0.4);
+  }
+  if (!g.gotKey) {
+    mctx.fillStyle = '#D8F52B';
+    mctx.beginPath(); mctx.arc(ox+(g.vault[0]+0.5)*cell, oy+(g.vault[1]+0.5)*cell, Math.max(2.2, cell*0.85), 0, Math.PI*2); mctx.fill();
+  }
+  mctx.fillStyle = '#2AF598';
+  mctx.fillRect(ox+g.exit[0]*cell, oy+g.exit[1]*cell, Math.max(3,cell*1.1), Math.max(3,cell*1.1));
+  g.enemies.forEach(e => {
+    mctx.fillStyle = e.state === 'chase' ? '#F2385A' : (e.state === 'flank' ? '#FFB454' : '#F25C76');
+    mctx.beginPath(); mctx.arc(ox+(e.x+0.5)*cell, oy+(e.y+0.5)*cell, Math.max(2.2, cell*0.8), 0, Math.PI*2); mctx.fill();
+  });
+  mctx.fillStyle = '#D8F52B';
+  mctx.beginPath(); mctx.arc(ox+(g.player[0]+0.5)*cell, oy+(g.player[1]+0.5)*cell, Math.max(2.8, cell*1.0), 0, Math.PI*2); mctx.fill();
+}
+
+function loop(ts) {
+  const t = ts * 0.001;
+  if (state.inMenu) drawPreview(t);
+  else { drawGame3D(t); drawMiniMap(); }
+  requestAnimationFrame(loop);
+}
+
+// ---------------- INPUT: KEYBOARD, PAN, ZOOM, CLICK-TO-MOVE ----------------
+window.addEventListener('keydown', (e) => {
+  const k = e.key.toLowerCase();
+  if (k === 'escape') {
+    if (document.querySelector('.modal-backdrop.open')) closeModals();
+    else if (!state.inMenu) goMenu();
+    return;
+  }
+  if (k === 'm') { toggleMusic(); return; }
+  if (state.inMenu) {
+    if (k === 'enter') startMission();
+    return;
+  }
+  if (state.game?.roundEnded && k === 'enter') { nextRound(); return; }
+  if (k === 'w' || k === 'arrowup') { e.preventDefault(); doMove(0, -1); }
+  else if (k === 's' || k === 'arrowdown') { e.preventDefault(); doMove(0, 1); }
+  else if (k === 'a' || k === 'arrowleft') { e.preventDefault(); doMove(-1, 0); }
+  else if (k === 'd' || k === 'arrowright') { e.preventDefault(); doMove(1, 0); }
+  else if (k === ' ') { e.preventDefault(); doMove(0, 0); }
+  else if (k === 'v') toggleOpt('vision');
+  else if (k === 'h') toggleOpt('heatmap');
+  else if (k === 'e') toggleOpt('paths');
+  else if (k === 'c') centerCameraOnPlayer(false);
+  else if (k === 'r') nextRound();
+});
+
+function screenToTile(clientX, clientY) {
+  const r = gameCanvas.getBoundingClientRect();
+  const sx = clientX - r.left, sy = clientY - r.top;
+  const tw = 58 * state.cam.zoom, th = tw * 0.5;
+  const ox = r.width * 0.5 + state.cam.x, oy = r.height * 0.5 + state.cam.y;
+  const dx = sx - ox, dy = sy - oy;
+  const gx = (dx / (tw * 0.5) + dy / (th * 0.5)) * 0.5;
+  const gy = (dy / (th * 0.5) - dx / (tw * 0.5)) * 0.5;
+  return [Math.floor(gx), Math.floor(gy)];
+}
+
+let dragMoved = false;
+gameCanvas.addEventListener('mousedown', (e) => {
+  state.cam.dragging = true; dragMoved = false;
+  state.cam.lastX = e.clientX; state.cam.lastY = e.clientY;
+});
+window.addEventListener('mousemove', (e) => {
+  if (state.inMenu) return;
+  if (state.cam.dragging) {
+    const dx = e.clientX - state.cam.lastX, dy = e.clientY - state.cam.lastY;
+    if (Math.abs(dx) + Math.abs(dy) > 3) dragMoved = true;
+    state.cam.targetX += dx; state.cam.targetY += dy;
+    state.cam.lastX = e.clientX; state.cam.lastY = e.clientY;
+  }
+  state.hoverTile = screenToTile(e.clientX, e.clientY);
+});
+window.addEventListener('mouseup', (e) => {
+  if (state.cam.dragging && !dragMoved && state.game && !state.inMenu && e.target === gameCanvas) {
+    const [tx, ty] = screenToTile(e.clientX, e.clientY);
+    const dx = tx - state.game.player[0], dy = ty - state.game.player[1];
+    if (Math.abs(dx) + Math.abs(dy) <= 1) doMove(dx, dy);
+  }
+  state.cam.dragging = false;
+});
+gameCanvas.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  const next = state.cam.zoom * (e.deltaY > 0 ? 0.92 : 1.08);
+  state.cam.zoom = Math.max(0.55, Math.min(2.0, next));
+}, { passive: false });
+
+init();
+</script>
+</body>
+</html>
